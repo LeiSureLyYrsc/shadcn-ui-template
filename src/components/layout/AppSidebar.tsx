@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { SidebarRepoLink } from '@/components/layout/SidebarRepoLink'
 import { SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
 import { NAV_GROUPS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
@@ -188,6 +189,8 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarRepoLink className="mt-auto" />
       </SidebarContent>
 
       <SidebarSeparator className="mx-0 transition-opacity duration-200" />

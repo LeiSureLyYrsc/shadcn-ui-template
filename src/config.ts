@@ -127,6 +127,17 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 }
 
 /**
+ * 模板自带的 GitHub 官方仓库侧边栏入口（基于本模板二次开发时请优先删除）
+ */
+export const TEMPLATE_REPO_LINK: {
+  label: string
+  href: string
+} | null = {
+  label: 'GitHub 官方仓库',
+  href: 'https://github.com/LeiSureLyYrsc/shadcn-ui-template',
+}
+
+/**
  * 侧边栏菜单、顶栏面包屑与 ⌘K 快速跳转唯一数据源
  */
 export interface NavItemConfig {

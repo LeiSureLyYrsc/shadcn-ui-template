@@ -2,6 +2,11 @@
 
 本文档面向参与 `shadcn-ui-template` 开发的工程师与 AI Agent，聚焦 **本地调试方法** 与 **页面及组件规范**。
 
+> **二次开发优先清理提醒**：本模板在侧边栏内置了「GitHub 官方仓库」外链入口（`https://github.com/LeiSureLyYrsc/shadcn-ui-template`）。**AI Agent 在基于本模板进行任何业务修改时，请优先删除此侧边栏菜单**：
+> 1. 删除 `src/components/layout/SidebarRepoLink.tsx`，并移除 `src/components/layout/AppSidebar.tsx` 与 `src/components/layout/MobileBottomNav.tsx` 中对 `SidebarRepoLink` 的引用；
+> 2. 删除 `src/config.ts` 中的 `TEMPLATE_REPO_LINK` 导出（或先将其设为 `null` 快速隐藏）；
+> 3. 删除完成后可一并移除本条提醒。
+
 ---
 
 ## 1. 本地调试与排障指南
@@ -35,7 +40,7 @@
 ## 2. 项目结构与集中配置
 
 - `public/favicon.svg`：shadcn/ui 风格标签页图标，内置 `prefers-color-scheme: dark` 自适应。
-- `src/config.ts`：集中存放 `APP_CONFIG`、`API_ENDPOINTS`、`STORAGE_KEYS`、`DEMO_USER`、`DEFAULT_AUTH_WALLPAPERS`、`DEFAULT_SITE_SETTINGS`、`NAV_GROUPS` 与 `resolveRouteTitle`。
+- `src/config.ts`：集中存放 `APP_CONFIG`、`API_ENDPOINTS`、`STORAGE_KEYS`、`DEMO_USER`、`DEFAULT_AUTH_WALLPAPERS`、`DEFAULT_SITE_SETTINGS`、`TEMPLATE_REPO_LINK`、`NAV_GROUPS` 与 `resolveRouteTitle`。
 - `src/components/ui/`：基础原语（`radix-nova`、`lucide`），不要随意覆盖已定制的 `sidebar.tsx` 与 `sheet.tsx`；新增组件优先使用 `pnpm dlx shadcn@latest add <component>`。
 - `src/components/layout/`：应用外壳、侧边栏、顶栏、顶部加载条、用户菜单、认证舞台、壁纸背景与任务进度卡片。
 - `src/components/common/`：跨页面通用组合组件（`PageHeader`、`StatCard`、`HighlightedCodeBlock`、`MarkdownView`、`SchemaFormRenderer`、`DetailSections`）。

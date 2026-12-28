@@ -31,6 +31,7 @@ import {
   SidebarSeparator,
 } from '@/components/ui/sidebar'
 import { Switch } from '@/components/ui/switch'
+import { SidebarRepoLink } from '@/components/layout/SidebarRepoLink'
 import { SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
 import { APP_CONFIG, NAV_GROUPS, type NavItemConfig } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
@@ -306,6 +307,8 @@ export function MobileBottomNav() {
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+
+            <SidebarRepoLink className="mt-auto" onNavigate={() => setMenuOpen(false)} />
           </div>
 
           <SidebarSeparator className="mx-0" />
