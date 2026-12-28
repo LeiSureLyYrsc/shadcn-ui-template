@@ -32,7 +32,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { SidebarRepoLink } from '@/components/layout/SidebarRepoLink'
-import { SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
+import { ChangePasswordSheet, SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
 import { NAV_GROUPS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
@@ -46,6 +46,7 @@ export function AppSidebar() {
   const { settings, workspaces, addWorkspace } = useAppSettings()
   const { t } = useI18n()
   const transitionNavigate = useTransitionNavigate()
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', isDefault: false })
 
@@ -195,9 +196,11 @@ export function AppSidebar() {
 
       <SidebarSeparator className="mx-0 transition-opacity duration-200" />
       <SidebarFooter>
-        <SidebarUserMenu />
+        <SidebarUserMenu onChangePassword={() => setPasswordOpen(true)} />
       </SidebarFooter>
       <SidebarRail />
+
+      <ChangePasswordSheet open={passwordOpen} onOpenChange={setPasswordOpen} />
 
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent size="md" className="flex flex-col">

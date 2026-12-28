@@ -27,6 +27,14 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       emptyOutDir: true,
+      rollupOptions: {
+        output: {
+          // Cache the shared runtime independently of application changes.
+          manualChunks: {
+            react: ['react', 'react-dom/client', 'react-router-dom'],
+          },
+        },
+      },
     },
   }
 })

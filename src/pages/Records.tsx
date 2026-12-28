@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   EyeIcon,
@@ -156,7 +156,7 @@ export function RecordsPage() {
   const [workspaceFilter, setWorkspaceFilter] = useState(workspaceFromUrl)
   const [statusFilter, setStatusFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
-  const [busyToggleId, setBusyToggleId] = useState<string | null>(null)
+  const [toggleTimers, setToggleTimers] = useState(() => new Map<string, number>())
 
   const [detailTarget, setDetailTarget] = useState<RecordItem | null>(null)
   const [editOpen, setEditOpen] = useState(false)
@@ -177,6 +177,14 @@ export function RecordsPage() {
   useEffect(() => {
     setWorkspaceFilter(workspaceFromUrl)
   }, [workspaceFromUrl])
+
+  const clearToggleTimers = useEffectEvent(() => {
+    toggleTimers.forEach((timer) => window.clearTimeout(timer))
+  })
+
+  useEffect(() => {
+    return () => clearToggleTimers()
+  }, [])
 
   const workspaceMap = useMemo(
     () => new Map(workspaces.map((ws) => [ws.id, ws.name])),
@@ -207,12 +215,19 @@ export function RecordsPage() {
     }
   }
 
+  const removeToggle = (id: string) => {
+    setToggleTimers((prev) => {
+      const next = new Map(prev)
+      next.delete(id)
+      return next
+    })
+  }
+
   const handleToggleStatus = (item: RecordItem) => {
-    if (item.status === 'archived') return
-    setBusyToggleId(item.id)
+    if (item.status === 'archived' || toggleTimers.has(item.id)) return
     pageLoading.pulse(320)
     const nextStatus: RecordItem['status'] = item.status === 'active' ? 'paused' : 'active'
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setRecords((prev) =>
         prev.map((row) =>
           row.id === item.id
@@ -220,7 +235,7 @@ export function RecordsPage() {
             : row,
         ),
       )
-      setBusyToggleId(null)
+      removeToggle(item.id)
       toast.success(
         t('records.toggledToast', {
           name: item.name,
@@ -231,6 +246,7 @@ export function RecordsPage() {
         }),
       )
     }, 320)
+    setToggleTimers((prev) => new Map(prev).set(item.id, timer))
   }
 
   const openCreate = () => {
@@ -317,6 +333,10 @@ export function RecordsPage() {
 
   const confirmDelete = () => {
     if (!deleteTarget) return
+    if (toggleTimers.has(deleteTarget.id)) {
+      window.clearTimeout(toggleTimers.get(deleteTarget.id))
+      removeToggle(deleteTarget.id)
+    }
     setRecords((prev) => prev.filter((row) => row.id !== deleteTarget.id))
     toast.success(t('records.deletedToast', { name: deleteTarget.name }))
     setDeleteTarget(null)
@@ -431,7 +451,7 @@ export function RecordsPage() {
                 <TableBody>
                   {filtered.map((item) => {
                     const statusMeta = STATUS_META[item.status]
-                    const isBusy = busyToggleId === item.id
+                    const isBusy = toggleTimers.has(item.id)
                     return (
                       <TableRow key={item.id}>
                         <TableCell>

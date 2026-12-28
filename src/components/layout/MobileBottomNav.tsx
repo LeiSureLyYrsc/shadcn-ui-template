@@ -39,7 +39,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Switch } from '@/components/ui/switch'
 import { SidebarRepoLink } from '@/components/layout/SidebarRepoLink'
-import { SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
+import { ChangePasswordSheet, SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
 import { APP_CONFIG, NAV_GROUPS, type NavItemConfig } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
@@ -123,6 +123,7 @@ export function MobileBottomNav() {
   const cleanupDragRef = useRef<(() => void) | null>(null)
 
   const [menuOpen, setMenuOpen] = useState(false)
+  const [passwordOpen, setPasswordOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', isDefault: false })
   const [lens, setLens] = useState<LensState | null>(null)
@@ -814,10 +815,15 @@ export function MobileBottomNav() {
 
           <SidebarSeparator className="mx-0" />
           <div className="p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-            <SidebarUserMenu />
+            <SidebarUserMenu
+              onAction={() => setMenuOpen(false)}
+              onChangePassword={() => setPasswordOpen(true)}
+            />
           </div>
         </SheetContent>
       </Sheet>
+
+      <ChangePasswordSheet open={passwordOpen} onOpenChange={setPasswordOpen} />
 
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent

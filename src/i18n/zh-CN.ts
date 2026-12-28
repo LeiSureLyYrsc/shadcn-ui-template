@@ -12,6 +12,7 @@ export const zhCN = {
   'common.reset': '重置',
   'common.all': '全部',
   'common.loading': '加载中',
+  'common.pageLoadFailed': '页面加载失败，请刷新重试。',
   'common.actions': '操作',
   'common.status': '状态',
   'common.enabled': '启用',

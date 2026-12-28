@@ -53,7 +53,8 @@ export function useHashTab<const T extends readonly string[]>(
     (next: string) => {
       if (!(validTabs as readonly string[]).includes(next)) return
       const nextHash = `#${next}`
-      if (location.hash === nextHash) return
+      // Radix can select on both focus and mousedown before BrowserRouter re-renders.
+      if (location.hash === nextHash || window.location.hash === nextHash) return
       navigate(
         {
           pathname: location.pathname,
