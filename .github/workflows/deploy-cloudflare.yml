@@ -1,4 +1,4 @@
-name: Deploy to Cloudflare Pages
+name: Deploy to Cloudflare
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build & Deploy Pages
+    name: Build & Deploy Cloudflare
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -42,9 +42,9 @@ jobs:
       - name: UI standards audit
         run: pnpm run audit:ui
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=shadcn-ui-template
+          command: deploy

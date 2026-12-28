@@ -38,8 +38,8 @@ pnpm dev
 | `pnpm preview` | 预览构建产物 |
 | `pnpm typecheck` | 仅运行 `tsc -b` 类型检查 |
 | `pnpm run audit:ui` | 运行 `shadcn/ui` 与命名规范静态审计 |
-| `pnpm run cf:preview` | 构建并通过 Wrangler 在本地模拟 Cloudflare Pages 运行 |
-| `pnpm run cf:deploy` | 构建并通过 Wrangler 直接部署 `dist/` 到 Cloudflare Pages |
+| `pnpm run cf:preview` | 构建并通过 Wrangler 在本地预览 Cloudflare 静态资源站点 |
+| `pnpm run cf:deploy` | 构建并通过 Wrangler 部署 `dist/` 到 Cloudflare |
 
 ## 目录结构
 
@@ -47,7 +47,7 @@ pnpm dev
 shadcn-ui-template/
 ├── .github/workflows/
 │   ├── ci.yml                   # 前端构建与 UI 规范审计 CI
-│   └── deploy-pages.yml         # 可选的 Cloudflare Pages 手动/自动部署工作流
+│   └── deploy-cloudflare.yml    # 可选的 Cloudflare 手动/自动部署工作流
 ├── components.json              # shadcn/ui 配置（radix-nova / lucide / Tailwind v4）
 ├── public/
 │   ├── _headers                 # Cloudflare Pages 响应头与缓存规则
@@ -81,7 +81,7 @@ shadcn-ui-template/
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
-└── wrangler.jsonc               # Cloudflare Pages 项目与输出目录配置
+└── wrangler.jsonc               # Cloudflare Workers Static Assets 配置
 ```
 
 ## 核心配置说明（`src/config.ts`）
@@ -120,23 +120,25 @@ shadcn-ui-template/
 3. 壁纸配置面板 `WallpaperSettingsPanel` 提供 `onSave`、`onUpload`、`onReset` 回调，可直接对接你的文件上传与配置保存接口。
 4. 异步任务卡片可直接复用 `useTaskEventSource(streamUrl)` 对接 SSE 进度流。
 
-## 部署到 Cloudflare Pages
+## 部署到 Cloudflare
 
-仓库已内置 Cloudflare Pages 所需的全部配置文件，支持三种部署方式：
+仓库已内置 Cloudflare 静态资源部署所需的全部配置文件，支持三种部署方式：
 
-### 方式一：Cloudflare 控制台关联 Git 仓库（推荐）
+### 方式一：Cloudflare 控制台关联 Git 仓库（Workers Static Assets / 默认入口，推荐）
 
-1. 登录 Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**，选择本仓库。
+1. 登录 Cloudflare Dashboard → **Workers & Pages** → **Create**，关联本 GitHub 仓库。
 2. 构建参数配置如下：
    - **Build command**：`pnpm run build`
-   - **Build output directory**：`dist`
-   - **Node.js / pnpm 版本**：构建系统 v3 会自动读取根目录 `.node-version`（`24`）与 `package.json` 中的 `packageManager`（`pnpm@11.17.0`），无需手动配置 `NODE_VERSION`。
+   - **Deploy command**：`npx wrangler deploy`（自动读取 `wrangler.jsonc` 中的 `assets.directory: "./dist"` 与 `not_found_handling: "single-page-application"`）
+   - **Node.js / pnpm 版本**：构建系统会自动读取根目录 `.node-version`（`24`）与 `package.json` 中的 `packageManager`（`pnpm@11.17.0`），无需手动配置 `NODE_VERSION`。
 3. （可选）在 **Settings → Variables and Secrets** 中按需添加 `VITE_APP_NAME`、`VITE_APP_SUBTITLE`、`VITE_AUTH_MODE` 等构建环境变量。
+
+> **补充（旧版 Pages 入口）**：若通过页面底部 *Pages* 入口创建项目，构建命令填 `pnpm run build`、构建输出目录填 `dist` 即可（无需配置 Deploy command）。
 
 ### 方式二：本地 Wrangler CLI 直接部署
 
 ```powershell
-# 本地模拟 Pages 环境预览
+# 本地模拟 Cloudflare 静态资源环境预览
 pnpm run cf:preview
 
 # 构建并部署 dist/（自动读取 wrangler.jsonc）
@@ -145,12 +147,12 @@ pnpm run cf:deploy
 
 ### 方式三：GitHub Actions 部署（可选）
 
-仓库已提供 [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)（默认仅 `workflow_dispatch` 手动触发，避免未配置 Secret 时推送报错）。
+仓库已提供 [.github/workflows/deploy-cloudflare.yml](.github/workflows/deploy-cloudflare.yml)（默认仅 `workflow_dispatch` 手动触发，避免未配置 Secret 时推送报错）。
 
 1. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 中配置 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`。
-2. 在 Actions 页面手动触发 `Deploy to Cloudflare Pages`，或取消该文件中 `push` 触发段的注释以启用推送自动部署。
+2. 在 Actions 页面手动触发 `Deploy to Cloudflare`，或取消该文件中 `push` 触发段的注释以启用推送自动部署。
 
 ### SPA 路由与缓存说明
 
-- **SPA 回退**：故意不在 `dist/` 根目录放置 `404.html`，让 Cloudflare Pages 将前端路由自动回退到 `index.html`（HTTP 200）；缺失的静态资源通过 [public/assets/404.html](public/assets/404.html) 返回 404，不影响客户端路由。
+- **SPA 回退**：`wrangler.jsonc` 中已启用 `not_found_handling: "single-page-application"`，同时不在 `dist/` 根目录放置 `404.html`（兼容旧版 Pages），前端路由自动回退到 `index.html`（HTTP 200）；缺失的静态资源通过 [public/assets/404.html](public/assets/404.html) 返回 404。
 - **响应头与缓存**：[public/_headers](public/_headers) 为全站设置安全响应头，对 `/` 与 `/index.html` 使用 `no-cache`，对带哈希的 `/assets/*` 启用一年 `immutable` 缓存（避免 `Cache-Control` 规则叠加冲突）。
