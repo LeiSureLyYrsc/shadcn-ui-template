@@ -1,0 +1,50 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  workflow_dispatch:
+  # 如需每次推送到 main 时由 GitHub Actions 自动部署（而非在 Cloudflare 控制台直接关联 Git 仓库），
+  # 请先在仓库 Settings -> Secrets and variables -> Actions 中配置
+  # CLOUDFLARE_API_TOKEN 和 CLOUDFLARE_ACCOUNT_ID，然后取消下方注释：
+  # push:
+  #   branches: [main]
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build & Deploy Pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & build
+        run: pnpm run build
+
+      - name: UI standards audit
+        run: pnpm run audit:ui
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=shadcn-ui-template
