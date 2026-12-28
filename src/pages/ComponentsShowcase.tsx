@@ -52,6 +52,7 @@ import { SchemaFormRenderer } from '@/components/common/SchemaFormRenderer'
 import { OVERLAY_POSITION_OPTIONS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useTaskProgress } from '@/context/task-progress'
+import { useI18n } from '@/i18n'
 import {
   DEMO_SCHEMA_INITIAL_VALUES,
   DEMO_SCHEMA_SECTIONS,
@@ -106,6 +107,7 @@ export function FilterField({ value, onChange }: { value: string; onChange: (v: 
 export function ComponentsShowcasePage() {
   const { settings, updateSettings } = useAppSettings()
   const { startDemoTask } = useTaskProgress()
+  const { t } = useI18n()
   const [schemaValues, setSchemaValues] = useState<Record<string, unknown>>(
     DEMO_SCHEMA_INITIAL_VALUES,
   )
@@ -123,26 +125,21 @@ export function ComponentsShowcasePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="组件规范"
-        description="集中预览模板内置的 OKLCH 语义令牌、表单模式、右侧抽屉与内容组件"
-      />
+      <PageHeader title={t('nav.components')} />
 
       <Tabs defaultValue="tokens" className="flex flex-col gap-4">
         <TabsList>
-          <TabsTrigger value="tokens">色彩与令牌</TabsTrigger>
-          <TabsTrigger value="forms">表单与校验</TabsTrigger>
-          <TabsTrigger value="overlays">弹层与反馈</TabsTrigger>
-          <TabsTrigger value="content">内容与代码</TabsTrigger>
+          <TabsTrigger value="tokens">{t('comp.tabTokens')}</TabsTrigger>
+          <TabsTrigger value="forms">{t('comp.tabForms')}</TabsTrigger>
+          <TabsTrigger value="overlays">{t('comp.tabOverlays')}</TabsTrigger>
+          <TabsTrigger value="content">{t('comp.tabContent')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="tokens" className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">shadcn/ui Neutral 基础色板 + 语义提醒色</CardTitle>
-              <CardDescription>
-                严格遵循官方 shadcn/ui Neutral 中性黑白灰骨架，同时为成功、警告、信息、危险与顶部加载条保留醒目的语义色令牌。
-              </CardDescription>
+              <CardTitle className="text-base">{t('comp.tokensTitle')}</CardTitle>
+              <CardDescription>{t('comp.tokensDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {TOKEN_SWATCHES.map((swatch) => (
@@ -162,7 +159,7 @@ export function ComponentsShowcasePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">图表色系（chart-1 ~ chart-5）</CardTitle>
+              <CardTitle className="text-base">{t('comp.chartsTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-5">
               {CHART_SWATCHES.map((swatch) => (
@@ -180,66 +177,64 @@ export function ComponentsShowcasePage() {
         <TabsContent value="forms" className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">标准表单控件与校验态</CardTitle>
-              <CardDescription>
-                演示 FieldGroup、InputGroup、Combobox、ToggleGroup、Slider 与 aria-invalid。
-              </CardDescription>
+              <CardTitle className="text-base">{t('comp.formsTitle')}</CardTitle>
+              <CardDescription>{t('comp.formsDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="demo-combo">环境选择（Combobox）</FieldLabel>
+                  <FieldLabel htmlFor="demo-combo">{t('comp.comboLabel')}</FieldLabel>
                   <Combobox
                     id="demo-combo"
                     value={comboValue}
                     onValueChange={setComboValue}
                     options={[
-                      { value: 'prod', label: '生产环境', description: '主站点在线流量' },
-                      { value: 'staging', label: '预发布环境', description: '回归验证通道' },
-                      { value: 'dev', label: '开发环境', description: '本地调试沙箱' },
+                      { value: 'prod', label: t('comp.envProd'), description: t('comp.envProdDesc') },
+                      { value: 'staging', label: t('comp.envStaging'), description: t('comp.envStagingDesc') },
+                      { value: 'dev', label: t('comp.envDev'), description: t('comp.envDevDesc') },
                     ]}
                   />
                 </Field>
 
                 <Field data-invalid>
-                  <FieldLabel htmlFor="demo-invalid">错误校验示例</FieldLabel>
+                  <FieldLabel htmlFor="demo-invalid">{t('comp.invalidLabel')}</FieldLabel>
                   <Input
                     id="demo-invalid"
                     aria-invalid
                     defaultValue="invalid-domain"
                   />
-                  <FieldDescription>请输入合法的 https:// 域名地址。</FieldDescription>
+                  <FieldDescription>{t('comp.invalidDesc')}</FieldDescription>
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="demo-addon">复合输入框（InputGroup）</FieldLabel>
+                  <FieldLabel htmlFor="demo-addon">{t('comp.addonLabel')}</FieldLabel>
                   <InputGroup>
                     <InputGroupInput id="demo-addon" defaultValue="https://console.example.com" />
                     <InputGroupAddon align="inline-end">
-                      <InputGroupButton onClick={() => toast.info('已校验地址格式')}>
-                        校验
+                      <InputGroupButton onClick={() => toast.info(t('comp.validateToast'))}>
+                        {t('comp.validateBtn')}
                       </InputGroupButton>
                     </InputGroupAddon>
                   </InputGroup>
                 </Field>
 
                 <Field>
-                  <FieldLabel>选项切换（ToggleGroup）</FieldLabel>
+                  <FieldLabel>{t('comp.toggleLabel')}</FieldLabel>
                   <ToggleGroup
                     type="single"
                     variant="outline"
                     value={toggleValue}
                     onValueChange={(v) => v && setToggleValue(v)}
                   >
-                    <ToggleGroupItem value="auto">自动</ToggleGroupItem>
-                    <ToggleGroupItem value="manual">手动</ToggleGroupItem>
-                    <ToggleGroupItem value="paused">暂停</ToggleGroupItem>
+                    <ToggleGroupItem value="auto">{t('comp.toggleAuto')}</ToggleGroupItem>
+                    <ToggleGroupItem value="manual">{t('comp.toggleManual')}</ToggleGroupItem>
+                    <ToggleGroupItem value="paused">{t('comp.togglePaused')}</ToggleGroupItem>
                   </ToggleGroup>
                 </Field>
 
                 <Field>
                   <div className="flex items-center justify-between">
-                    <FieldLabel htmlFor="demo-slider">采样比例</FieldLabel>
+                    <FieldLabel htmlFor="demo-slider">{t('comp.sliderLabel')}</FieldLabel>
                     <span className="font-mono text-xs text-muted-foreground tabular-nums">
                       {sliderVal[0]}%
                     </span>
@@ -255,15 +250,15 @@ export function ComponentsShowcasePage() {
                 </Field>
 
                 <FieldSet>
-                  <FieldLegend>策略选项</FieldLegend>
+                  <FieldLegend>{t('comp.radioLegend')}</FieldLegend>
                   <RadioGroup value={radioVal} onValueChange={setRadioVal}>
                     <Field orientation="horizontal" className="items-center gap-2">
                       <RadioGroupItem id="r-balanced" value="balanced" />
-                      <FieldLabel htmlFor="r-balanced">均衡模式</FieldLabel>
+                      <FieldLabel htmlFor="r-balanced">{t('comp.radioBalanced')}</FieldLabel>
                     </Field>
                     <Field orientation="horizontal" className="items-center gap-2">
                       <RadioGroupItem id="r-strict" value="strict" />
-                      <FieldLabel htmlFor="r-strict">严格校验</FieldLabel>
+                      <FieldLabel htmlFor="r-strict">{t('comp.radioStrict')}</FieldLabel>
                     </Field>
                   </RadioGroup>
                 </FieldSet>
@@ -271,11 +266,11 @@ export function ComponentsShowcasePage() {
                 <div className="flex flex-wrap items-center gap-6">
                   <Field orientation="horizontal" className="w-auto items-center gap-2">
                     <Checkbox id="demo-check" defaultChecked />
-                    <FieldLabel htmlFor="demo-check">记住筛选</FieldLabel>
+                    <FieldLabel htmlFor="demo-check">{t('comp.checkRemember')}</FieldLabel>
                   </Field>
                   <Field orientation="horizontal" className="w-auto items-center gap-2">
                     <Switch id="demo-switch" defaultChecked />
-                    <FieldLabel htmlFor="demo-switch">自动保存</FieldLabel>
+                    <FieldLabel htmlFor="demo-switch">{t('comp.switchAutoSave')}</FieldLabel>
                   </Field>
                 </div>
               </FieldGroup>
@@ -284,10 +279,8 @@ export function ComponentsShowcasePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">声明式表单（SchemaFormRenderer）</CardTitle>
-              <CardDescription>
-                通过 JSON Schema 描述自动生成分组标签表单，适合插件配置或动态设置页。
-              </CardDescription>
+              <CardTitle className="text-base">{t('comp.schemaTitle')}</CardTitle>
+              <CardDescription>{t('comp.schemaDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <SchemaFormRenderer
@@ -298,7 +291,7 @@ export function ComponentsShowcasePage() {
                 }
               />
               <HighlightedCodeBlock
-                title="当前表单状态"
+                title={t('comp.schemaStateTitle')}
                 language="json"
                 size="sm"
                 wrap
@@ -311,37 +304,33 @@ export function ComponentsShowcasePage() {
         <TabsContent value="overlays" className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">右侧抽屉与二次确认</CardTitle>
-              <CardDescription>
-                统一使用右侧 Sheet（md / lg / xl）承载表单与详情，破坏性操作使用 AlertDialog。
-              </CardDescription>
+              <CardTitle className="text-base">{t('comp.sheetCardTitle')}</CardTitle>
+              <CardDescription>{t('comp.sheetCardDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => openSheet('md')}>
-                打开 Sheet (md)
+                {t('comp.openSheet', { size: 'md' })}
               </Button>
               <Button variant="outline" onClick={() => openSheet('lg')}>
-                打开 Sheet (lg)
+                {t('comp.openSheet', { size: 'lg' })}
               </Button>
               <Button variant="outline" onClick={() => openSheet('xl')}>
-                打开 Sheet (xl)
+                {t('comp.openSheet', { size: 'xl' })}
               </Button>
 
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="destructive">破坏性确认 (AlertDialog)</Button>
+                  <Button variant="destructive">{t('comp.alertTrigger')}</Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>确认重置示例配置？</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      AlertDialog 仅用于不可逆或高风险操作确认。
-                    </AlertDialogDescription>
+                    <AlertDialogTitle>{t('comp.alertTitle')}</AlertDialogTitle>
+                    <AlertDialogDescription>{t('comp.alertDesc')}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>取消</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => toast.success('已确认操作')}>
-                      确认执行
+                    <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => toast.success(t('comp.alertConfirmed'))}>
+                      {t('comp.alertConfirm')}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -351,65 +340,54 @@ export function ComponentsShowcasePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">通知、状态与任务进度</CardTitle>
+              <CardTitle className="text-base">{t('comp.feedbackTitle')}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => toast.success('操作已保存')}>
-                  成功 Toast
+                <Button size="sm" onClick={() => toast.success(t('comp.toastSuccessMsg'))}>
+                  {t('comp.toastSuccess')}
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => toast.info('检测到新版本')}>
-                  信息 Toast
+                <Button size="sm" variant="secondary" onClick={() => toast.info(t('comp.toastInfoMsg'))}>
+                  {t('comp.toastInfo')}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => toast.warning('配额接近上限')}>
-                  警告 Toast
+                <Button size="sm" variant="outline" onClick={() => toast.warning(t('comp.toastWarningMsg'))}>
+                  {t('comp.toastWarning')}
                 </Button>
-                <Button size="sm" variant="destructive" onClick={() => toast.error('请求失败')}>
-                  错误 Toast
+                <Button size="sm" variant="destructive" onClick={() => toast.error(t('comp.toastErrorMsg'))}>
+                  {t('comp.toastError')}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => startDemoTask('演示批处理任务', 6)}
+                  onClick={() => startDemoTask(t('comp.demoTaskTitle'), 6)}
                 >
                   <PlayIcon data-icon="inline-start" />
-                  启动进度卡片
+                  {t('comp.startTaskToast')}
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => pageLoading.pulse(900)}
                 >
-                  触发顶部加载条
+                  {t('comp.triggerLoadingBar')}
                 </Button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="demo-task-pos">进度卡片位置（页面内）</FieldLabel>
-                  <Combobox
-                    id="demo-task-pos"
-                    searchable={false}
-                    value={settings.taskCardPosition}
-                    onValueChange={(v) =>
-                      updateSettings({ taskCardPosition: v as OverlayPosition })
-                    }
-                    options={[...OVERLAY_POSITION_OPTIONS]}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="demo-toast-pos">Toast 位置（高于进度卡片）</FieldLabel>
-                  <Combobox
-                    id="demo-toast-pos"
-                    searchable={false}
-                    value={settings.toastPosition}
-                    onValueChange={(v) =>
-                      updateSettings({ toastPosition: v as OverlayPosition })
-                    }
-                    options={[...OVERLAY_POSITION_OPTIONS]}
-                  />
-                </Field>
-              </div>
+              <Field>
+                <FieldLabel htmlFor="demo-toast-pos">{t('comp.toastPosLabel')}</FieldLabel>
+                <Combobox
+                  id="demo-toast-pos"
+                  searchable={false}
+                  value={settings.toastPosition}
+                  onValueChange={(v) =>
+                    updateSettings({ toastPosition: v as OverlayPosition })
+                  }
+                  options={OVERLAY_POSITION_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: t(opt.labelKey),
+                  }))}
+                />
+              </Field>
 
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>Default</Badge>
@@ -421,35 +399,35 @@ export function ComponentsShowcasePage() {
                 <Badge variant="destructive">Destructive</Badge>
                 <Button size="sm" disabled>
                   <Spinner data-icon="inline-start" />
-                  加载中
+                  {t('common.loading')}
                 </Button>
               </div>
 
               <div className="flex flex-col gap-2">
                 <Alert>
                   <InfoIcon />
-                  <AlertTitle>默认提示 (default)</AlertTitle>
-                  <AlertDescription>中性卡片样式，适合普通说明文本。</AlertDescription>
+                  <AlertTitle>{t('comp.alertDefaultTitle')}</AlertTitle>
+                  <AlertDescription>{t('comp.alertDefaultDesc')}</AlertDescription>
                 </Alert>
                 <Alert variant="info">
                   <InfoIcon />
-                  <AlertTitle>信息提示 (info)</AlertTitle>
-                  <AlertDescription>使用语义信息色突出引导与系统通知。</AlertDescription>
+                  <AlertTitle>{t('comp.alertInfoTitle')}</AlertTitle>
+                  <AlertDescription>{t('comp.alertInfoDesc')}</AlertDescription>
                 </Alert>
                 <Alert variant="success">
                   <InfoIcon />
-                  <AlertTitle>成功提示 (success)</AlertTitle>
-                  <AlertDescription>使用语义绿色标识完成或健康状态。</AlertDescription>
+                  <AlertTitle>{t('comp.alertSuccessTitle')}</AlertTitle>
+                  <AlertDescription>{t('comp.alertSuccessDesc')}</AlertDescription>
                 </Alert>
                 <Alert variant="warning">
                   <InfoIcon />
-                  <AlertTitle>警告提示 (warning)</AlertTitle>
-                  <AlertDescription>使用语义琥珀色提醒风险或临近阈值。</AlertDescription>
+                  <AlertTitle>{t('comp.alertWarningTitle')}</AlertTitle>
+                  <AlertDescription>{t('comp.alertWarningDesc')}</AlertDescription>
                 </Alert>
                 <Alert variant="destructive">
                   <InfoIcon />
-                  <AlertTitle>危险提示 (destructive)</AlertTitle>
-                  <AlertDescription>使用语义红色标识异常、错误或不可逆操作。</AlertDescription>
+                  <AlertTitle>{t('comp.alertDestructiveTitle')}</AlertTitle>
+                  <AlertDescription>{t('comp.alertDestructiveDesc')}</AlertDescription>
                 </Alert>
               </div>
 
@@ -461,8 +439,8 @@ export function ComponentsShowcasePage() {
 
               <Empty className="border">
                 <EmptyHeader>
-                  <EmptyTitle>空状态示例</EmptyTitle>
-                  <EmptyDescription>当前暂无可展示的数据记录。</EmptyDescription>
+                  <EmptyTitle>{t('comp.emptyTitle')}</EmptyTitle>
+                  <EmptyDescription>{t('comp.emptyDesc')}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             </CardContent>
@@ -472,7 +450,7 @@ export function ComponentsShowcasePage() {
         <TabsContent value="content" className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">MarkdownView 渲染</CardTitle>
+              <CardTitle className="text-base">{t('comp.markdownTitle')}</CardTitle>
             </CardHeader>
             <CardContent>
               <MarkdownView markdown={SAMPLE_MARKDOWN} />
@@ -481,10 +459,8 @@ export function ComponentsShowcasePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">HighlightedCodeBlock (Shiki)</CardTitle>
-              <CardDescription>
-                内置按需语言加载、行号显示与浅色/深色双主题高亮。
-              </CardDescription>
+              <CardTitle className="text-base">{t('comp.codeTitle')}</CardTitle>
+              <CardDescription>{t('comp.codeDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <HighlightedCodeBlock
@@ -501,23 +477,19 @@ export function ComponentsShowcasePage() {
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent size={sheetSize} className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>右侧抽屉规格：{sheetSize}</SheetTitle>
-            <SheetDescription>
-              支持 md（≈576px）、lg（≈704px）与 xl（≈832px）三种宽度规格。
-            </SheetDescription>
+            <SheetTitle>{t('comp.sheetTitle', { size: sheetSize })}</SheetTitle>
+            <SheetDescription>{t('comp.sheetDesc')}</SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
             <Alert>
               <InfoIcon />
-              <AlertTitle>规范提示</AlertTitle>
-              <AlertDescription>
-                所有右侧抽屉保持 flex flex-col 结构：顶部 Header、中间滚动内容区、底部固定 Footer。
-              </AlertDescription>
+              <AlertTitle>{t('comp.sheetTipTitle')}</AlertTitle>
+              <AlertDescription>{t('comp.sheetTipDesc')}</AlertDescription>
             </Alert>
           </div>
           <SheetFooter className="flex-row justify-end gap-2 border-t pt-3">
             <Button variant="outline" onClick={() => setSheetOpen(false)}>
-              关闭
+              {t('common.close')}
             </Button>
           </SheetFooter>
         </SheetContent>

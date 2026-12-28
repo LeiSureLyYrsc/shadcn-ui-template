@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
+import { useI18n, type TranslationKey } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { runViewTransition } from '@/lib/view-transition'
 
@@ -9,12 +10,12 @@ type ThemeMode = 'light' | 'dark' | 'system'
 
 const THEME_OPTIONS: ReadonlyArray<{
   value: ThemeMode
-  label: string
+  labelKey: TranslationKey
   icon: LucideIcon
 }> = [
-  { value: 'light', label: '亮色', icon: SunIcon },
-  { value: 'dark', label: '暗色', icon: MoonIcon },
-  { value: 'system', label: '跟随系统', icon: MonitorIcon },
+  { value: 'light', labelKey: 'theme.light', icon: SunIcon },
+  { value: 'dark', labelKey: 'theme.dark', icon: MoonIcon },
+  { value: 'system', labelKey: 'theme.system', icon: MonitorIcon },
 ]
 
 function normalizeThemeMode(value: string | undefined): ThemeMode {
@@ -26,6 +27,7 @@ function normalizeThemeMode(value: string | undefined): ThemeMode {
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme()
+  const { t } = useI18n()
   const [mounted, setMounted] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
@@ -184,10 +186,10 @@ export function ThemeToggle() {
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={`主题模式：${currentOption.label}（点击顺位切换）`}
+        aria-label={t('theme.toggleAria', { label: t(currentOption.labelKey) })}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={`当前：${currentOption.label}，点击切换至下一模式`}
+        title={t('theme.toggleTitle', { label: t(currentOption.labelKey) })}
         onClick={handleCycle}
         className="relative overflow-hidden"
       >
@@ -199,7 +201,7 @@ export function ThemeToggle() {
 
       <div
         role="menu"
-        aria-label="选择主题模式"
+        aria-label={t('theme.menuAria')}
         className={cn(
           'absolute top-full right-0 z-30 pt-1.5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
           open
@@ -225,7 +227,7 @@ export function ThemeToggle() {
                 )}
               >
                 <Icon className="size-4 shrink-0" />
-                <span className="flex-1 whitespace-nowrap">{option.label}</span>
+                <span className="flex-1 whitespace-nowrap">{t(option.labelKey)}</span>
                 {isActive && <CheckIcon className="size-3.5 shrink-0 text-info" />}
               </button>
             )

@@ -57,23 +57,24 @@ import { DetailSections } from '@/components/common/DetailSections'
 import { PageHeader } from '@/components/common/PageHeader'
 import { useAppSettings } from '@/context/app-settings'
 import { INITIAL_RECORDS } from '@/data/mock-data'
+import { useI18n, type TranslateFn } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
 import { pageLoading } from '@/lib/page-loading'
 import type { DetailSection, RecordItem } from '@/types'
 
-const CATEGORY_LABELS: Record<RecordItem['category'], string> = {
-  service: '服务',
-  pipeline: '流水线',
-  dataset: '数据集',
+const CATEGORY_KEYS: Record<RecordItem['category'], 'category.service' | 'category.pipeline' | 'category.dataset'> = {
+  service: 'category.service',
+  pipeline: 'category.pipeline',
+  dataset: 'category.dataset',
 }
 
 const STATUS_META: Record<
   RecordItem['status'],
-  { label: string; variant: 'success' | 'warning' | 'destructive' }
+  { labelKey: 'status.active' | 'status.paused' | 'status.archived'; variant: 'success' | 'warning' | 'destructive' }
 > = {
-  active: { label: '运行中', variant: 'success' },
-  paused: { label: '已暂停', variant: 'warning' },
-  archived: { label: '已归档', variant: 'destructive' },
+  active: { labelKey: 'status.active', variant: 'success' },
+  paused: { labelKey: 'status.paused', variant: 'warning' },
+  archived: { labelKey: 'status.archived', variant: 'destructive' },
 }
 
 interface RecordFormState {
@@ -86,17 +87,22 @@ interface RecordFormState {
   tagsText: string
 }
 
-function buildDetailSections(record: RecordItem, workspaceName: string): DetailSection[] {
+function buildDetailSections(
+  record: RecordItem,
+  workspaceName: string,
+  locale: string,
+  t: TranslateFn,
+): DetailSection[] {
   return [
     ...(record.usage >= 80
       ? [
           {
             id: 'usage-alert',
-            title: '水位提醒',
+            title: t('records.alertTitle'),
             kind: 'alert' as const,
             data: {
-              title: '容量接近阈值',
-              message: `当前使用率已达到 ${record.usage}%，建议及时扩容或清理历史任务。`,
+              title: t('records.alertSubTitle'),
+              message: t('records.alertMsg', { usage: record.usage }),
               variant: 'destructive',
             },
           },
@@ -104,26 +110,26 @@ function buildDetailSections(record: RecordItem, workspaceName: string): DetailS
       : []),
     {
       id: 'basic',
-      title: '基础属性',
+      title: t('records.sectionBasic'),
       kind: 'kv_grid',
       data: {
-        资源标识: record.code,
-        所属空间: workspaceName,
-        类型: CATEGORY_LABELS[record.category],
-        负责人: record.owner,
-        状态: STATUS_META[record.status].label,
-        更新时间: formatDateTime(record.updatedAt),
+        [t('records.fieldCode')]: record.code,
+        [t('records.fieldWorkspace')]: workspaceName,
+        [t('records.fieldCategory')]: t(CATEGORY_KEYS[record.category]),
+        [t('records.fieldOwner')]: record.owner,
+        [t('common.status')]: t(STATUS_META[record.status].labelKey),
+        [t('records.colUpdatedAt')]: formatDateTime(record.updatedAt, locale),
         ...record.metadata,
       },
     },
     {
       id: 'quota',
-      title: '资源配额',
+      title: t('records.sectionQuota'),
       kind: 'progress_bars',
       data: [
         {
           key: 'capacity',
-          label: '容量剩余',
+          label: t('records.quotaRemaining'),
           remaining: Math.max(0, record.limit - record.usage),
           total: record.limit,
           active: record.status === 'active',
@@ -132,15 +138,16 @@ function buildDetailSections(record: RecordItem, workspaceName: string): DetailS
     },
     {
       id: 'tags',
-      title: '标签',
+      title: t('records.sectionTags'),
       kind: 'badge_list',
-      data: record.tags.length > 0 ? record.tags : ['未打标'],
+      data: record.tags.length > 0 ? record.tags : [t('records.untagged')],
     },
   ]
 }
 
 export function RecordsPage() {
   const { workspaces } = useAppSettings()
+  const { locale, t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const workspaceFromUrl = searchParams.get('workspace') || 'all'
 
@@ -214,7 +221,15 @@ export function RecordsPage() {
         ),
       )
       setBusyToggleId(null)
-      toast.success(`「${item.name}」已${nextStatus === 'active' ? '启用' : '暂停'}`)
+      toast.success(
+        t('records.toggledToast', {
+          name: item.name,
+          state:
+            nextStatus === 'active'
+              ? t('records.stateActive')
+              : t('records.statePaused'),
+        }),
+      )
     }, 320)
   }
 
@@ -275,7 +290,7 @@ export function RecordsPage() {
               : row,
           ),
         )
-        toast.success(`已更新「${form.name.trim()}」`)
+        toast.success(t('records.updatedToast', { name: form.name.trim() }))
       } else {
         const created: RecordItem = {
           id: `rec-${Date.now().toString(36)}`,
@@ -289,11 +304,11 @@ export function RecordsPage() {
           limit: 100,
           tags,
           updatedAt: new Date().toISOString(),
-          description: form.description.trim() || '通过抽屉表单新建的示例记录。',
-          metadata: { 来源: '控制台表单', 环境: 'demo' },
+          description: form.description.trim() || t('records.defaultDesc'),
+          metadata: { source: 'form', env: 'demo' },
         }
         setRecords((prev) => [created, ...prev])
-        toast.success(`已创建「${created.name}」`)
+        toast.success(t('records.createdToast', { name: created.name }))
       }
       setSaving(false)
       setEditOpen(false)
@@ -303,19 +318,18 @@ export function RecordsPage() {
   const confirmDelete = () => {
     if (!deleteTarget) return
     setRecords((prev) => prev.filter((row) => row.id !== deleteTarget.id))
-    toast.success(`已删除「${deleteTarget.name}」`)
+    toast.success(t('records.deletedToast', { name: deleteTarget.name }))
     setDeleteTarget(null)
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="数据与任务"
-        description="标准 CRUD 示范页：组合筛选、单行异步防抖开关、右侧抽屉详情/表单与破坏性确认"
+        title={t('nav.records')}
         actions={
           <Button onClick={openCreate}>
             <PlusIcon data-icon="inline-start" />
-            新建记录
+            {t('records.newRecord')}
           </Button>
         }
       />
@@ -324,7 +338,7 @@ export function RecordsPage() {
         <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-base tabular-nums">
-              资源清单 ({filtered.length})
+              {t('records.listTitle', { count: filtered.length })}
             </CardTitle>
             <ToggleGroup
               type="single"
@@ -333,10 +347,10 @@ export function RecordsPage() {
               value={categoryFilter}
               onValueChange={(v) => v && setCategoryFilter(v)}
             >
-              <ToggleGroupItem value="all">全部</ToggleGroupItem>
-              <ToggleGroupItem value="service">服务</ToggleGroupItem>
-              <ToggleGroupItem value="pipeline">流水线</ToggleGroupItem>
-              <ToggleGroupItem value="dataset">数据集</ToggleGroupItem>
+              <ToggleGroupItem value="all">{t('common.all')}</ToggleGroupItem>
+              <ToggleGroupItem value="service">{t('category.service')}</ToggleGroupItem>
+              <ToggleGroupItem value="pipeline">{t('category.pipeline')}</ToggleGroupItem>
+              <ToggleGroupItem value="dataset">{t('category.dataset')}</ToggleGroupItem>
             </ToggleGroup>
           </div>
 
@@ -346,7 +360,7 @@ export function RecordsPage() {
                 <SearchIcon />
               </InputGroupAddon>
               <InputGroupInput
-                placeholder="搜索名称、标识、标签..."
+                placeholder={t('records.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -363,10 +377,10 @@ export function RecordsPage() {
                 }
               }}
               className="w-44"
-              placeholder="全部空间"
-              searchPlaceholder="搜索空间..."
+              placeholder={t('records.allWorkspaces')}
+              searchPlaceholder={t('records.searchWorkspaces')}
               options={[
-                { value: 'all', label: '全部空间' },
+                { value: 'all', label: t('records.allWorkspaces') },
                 ...workspaces.map((ws) => ({ value: ws.id, label: ws.name })),
               ]}
             />
@@ -377,10 +391,10 @@ export function RecordsPage() {
               searchable={false}
               className="w-36"
               options={[
-                { value: 'all', label: '全部状态' },
-                { value: 'active', label: '运行中' },
-                { value: 'paused', label: '已暂停' },
-                { value: 'archived', label: '已归档' },
+                { value: 'all', label: t('records.allStatuses') },
+                { value: 'active', label: t('status.active') },
+                { value: 'paused', label: t('status.paused') },
+                { value: 'archived', label: t('status.archived') },
               ]}
             />
           </div>
@@ -390,12 +404,12 @@ export function RecordsPage() {
           {filtered.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>未找到匹配的记录</EmptyTitle>
-                <EmptyDescription>尝试调整搜索关键字或清除筛选条件。</EmptyDescription>
+                <EmptyTitle>{t('records.emptyTitle')}</EmptyTitle>
+                <EmptyDescription>{t('records.emptyDesc')}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button variant="outline" size="sm" onClick={resetFilters}>
-                  重置筛选
+                  {t('records.resetFilters')}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -404,14 +418,14 @@ export function RecordsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>名称 / 标识</TableHead>
-                    <TableHead>空间</TableHead>
-                    <TableHead>类型</TableHead>
-                    <TableHead>使用率</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>启用</TableHead>
-                    <TableHead>更新时间</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead>{t('records.colName')}</TableHead>
+                    <TableHead>{t('records.colWorkspace')}</TableHead>
+                    <TableHead>{t('records.colCategory')}</TableHead>
+                    <TableHead>{t('records.colUsage')}</TableHead>
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead>{t('common.enabled')}</TableHead>
+                    <TableHead>{t('records.colUpdatedAt')}</TableHead>
+                    <TableHead className="text-right">{t('common.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -429,10 +443,10 @@ export function RecordsPage() {
                           </div>
                         </TableCell>
                         <TableCell className="text-sm">
-                          {workspaceMap.get(item.workspaceId) || '未分配'}
+                          {workspaceMap.get(item.workspaceId) || t('common.unknown')}
                         </TableCell>
                         <TableCell>
-                          <Badge variant="outline">{CATEGORY_LABELS[item.category]}</Badge>
+                          <Badge variant="outline">{t(CATEGORY_KEYS[item.category])}</Badge>
                         </TableCell>
                         <TableCell className="min-w-32">
                           <div className="flex items-center gap-2">
@@ -443,28 +457,26 @@ export function RecordsPage() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={statusMeta.variant}>{statusMeta.label}</Badge>
+                          <Badge variant={statusMeta.variant}>{t(statusMeta.labelKey)}</Badge>
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Switch
-                              checked={item.status === 'active'}
-                              disabled={item.status === 'archived' || isBusy}
-                              onCheckedChange={() => handleToggleStatus(item)}
-                              aria-label={`切换 ${item.name} 启停状态`}
-                            />
-                            {isBusy && <Spinner className="size-3.5 text-muted-foreground" />}
-                          </div>
+                          <Switch
+                            checked={item.status === 'active'}
+                            disabled={item.status === 'archived'}
+                            loading={isBusy}
+                            onCheckedChange={() => handleToggleStatus(item)}
+                            aria-label={t('records.toggleAria', { name: item.name })}
+                          />
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(item.updatedAt)}
+                          {formatDateTime(item.updatedAt, locale)}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label="查看详情"
+                              aria-label={t('common.viewDetails')}
                               onClick={() => setDetailTarget(item)}
                             >
                               <EyeIcon />
@@ -472,7 +484,7 @@ export function RecordsPage() {
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label="编辑记录"
+                              aria-label={t('records.editAria')}
                               onClick={() => openEdit(item)}
                             >
                               <PencilIcon />
@@ -480,7 +492,7 @@ export function RecordsPage() {
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label="删除记录"
+                              aria-label={t('records.deleteAria')}
                               onClick={() => setDeleteTarget(item)}
                             >
                               <Trash2Icon />
@@ -501,7 +513,7 @@ export function RecordsPage() {
       <Sheet open={Boolean(detailTarget)} onOpenChange={(o) => !o && setDetailTarget(null)}>
         <SheetContent size="lg" className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>{detailTarget?.name || '记录详情'}</SheetTitle>
+            <SheetTitle>{detailTarget?.name || t('records.detailFallback')}</SheetTitle>
             <SheetDescription>{detailTarget?.description}</SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
@@ -509,14 +521,16 @@ export function RecordsPage() {
               <DetailSections
                 sections={buildDetailSections(
                   detailTarget,
-                  workspaceMap.get(detailTarget.workspaceId) || '未分配',
+                  workspaceMap.get(detailTarget.workspaceId) || t('common.unknown'),
+                  locale,
+                  t,
                 )}
               />
             )}
           </div>
           <SheetFooter className="flex-row justify-end gap-2 border-t pt-3">
             <Button variant="outline" onClick={() => setDetailTarget(null)}>
-              关闭
+              {t('common.close')}
             </Button>
             {detailTarget && (
               <Button
@@ -526,7 +540,7 @@ export function RecordsPage() {
                   openEdit(target)
                 }}
               >
-                编辑记录
+                {t('records.editAria')}
               </Button>
             )}
           </SheetFooter>
@@ -537,30 +551,32 @@ export function RecordsPage() {
       <Sheet open={editOpen} onOpenChange={setEditOpen}>
         <SheetContent size="lg" className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>{editingRecord ? '编辑记录' : '新建记录'}</SheetTitle>
-            <SheetDescription>使用 FieldGroup + Combobox 构建的标准右侧抽屉表单。</SheetDescription>
+            <SheetTitle>
+              {editingRecord ? t('records.formEditTitle') : t('records.formCreateTitle')}
+            </SheetTitle>
+            <SheetDescription>{t('records.formDesc')}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
               <FieldGroup>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="rec-name">资源名称</FieldLabel>
+                    <FieldLabel htmlFor="rec-name">{t('records.fieldName')}</FieldLabel>
                     <Input
                       id="rec-name"
                       value={form.name}
                       onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                      placeholder="例如：订单消息队列"
+                      placeholder={t('records.fieldNamePlaceholder')}
                       required
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="rec-code">唯一标识</FieldLabel>
+                    <FieldLabel htmlFor="rec-code">{t('records.fieldCode')}</FieldLabel>
                     <Input
                       id="rec-code"
                       value={form.code}
                       onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
-                      placeholder="例如：order-events"
+                      placeholder={t('records.fieldCodePlaceholder')}
                       required
                     />
                   </Field>
@@ -568,7 +584,7 @@ export function RecordsPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="rec-ws">所属空间</FieldLabel>
+                    <FieldLabel htmlFor="rec-ws">{t('records.fieldWorkspace')}</FieldLabel>
                     <Combobox
                       id="rec-ws"
                       value={form.workspaceId}
@@ -577,7 +593,7 @@ export function RecordsPage() {
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="rec-cat">资源类型</FieldLabel>
+                    <FieldLabel htmlFor="rec-cat">{t('records.fieldCategory')}</FieldLabel>
                     <Combobox
                       id="rec-cat"
                       searchable={false}
@@ -586,53 +602,53 @@ export function RecordsPage() {
                         setForm((p) => ({ ...p, category: v as RecordItem['category'] }))
                       }
                       options={[
-                        { value: 'service', label: '服务' },
-                        { value: 'pipeline', label: '流水线' },
-                        { value: 'dataset', label: '数据集' },
+                        { value: 'service', label: t('category.service') },
+                        { value: 'pipeline', label: t('category.pipeline') },
+                        { value: 'dataset', label: t('category.dataset') },
                       ]}
                     />
                   </Field>
                 </div>
 
                 <Field>
-                  <FieldLabel htmlFor="rec-owner">负责人</FieldLabel>
+                  <FieldLabel htmlFor="rec-owner">{t('records.fieldOwner')}</FieldLabel>
                   <Input
                     id="rec-owner"
                     value={form.owner}
                     onChange={(e) => setForm((p) => ({ ...p, owner: e.target.value }))}
-                    placeholder="输入负责人姓名"
+                    placeholder={t('records.fieldOwnerPlaceholder')}
                   />
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="rec-tags">标签</FieldLabel>
+                  <FieldLabel htmlFor="rec-tags">{t('records.fieldTags')}</FieldLabel>
                   <Input
                     id="rec-tags"
                     value={form.tagsText}
                     onChange={(e) => setForm((p) => ({ ...p, tagsText: e.target.value }))}
-                    placeholder="多个标签用逗号分隔"
+                    placeholder={t('records.fieldTagsPlaceholder')}
                   />
-                  <FieldDescription>例如：production, canary, v2</FieldDescription>
+                  <FieldDescription>{t('records.fieldTagsDesc')}</FieldDescription>
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="rec-desc">说明</FieldLabel>
+                  <FieldLabel htmlFor="rec-desc">{t('records.fieldDesc')}</FieldLabel>
                   <Textarea
                     id="rec-desc"
                     value={form.description}
                     onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="简述该资源的职责与变更记录"
+                    placeholder={t('records.fieldDescPlaceholder')}
                   />
                 </Field>
               </FieldGroup>
             </div>
             <SheetFooter className="flex-row justify-end gap-2 border-t pt-3">
               <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
-                取消
+                {t('common.cancel')}
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving && <Spinner data-icon="inline-start" />}
-                保存记录
+                {t('records.saveRecord')}
               </Button>
             </SheetFooter>
           </form>
@@ -646,14 +662,16 @@ export function RecordsPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除「{deleteTarget?.name}」？</AlertDialogTitle>
-            <AlertDialogDescription>
-              此操作仅在本地演示数据中移除记录，真实项目中可接入 DELETE 接口并同步刷新列表。
-            </AlertDialogDescription>
+            <AlertDialogTitle>
+              {t('records.deleteTitle', { name: deleteTarget?.name ?? '' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t('records.deleteDesc')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>确认删除</AlertDialogAction>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete}>
+              {t('common.confirmDelete')}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

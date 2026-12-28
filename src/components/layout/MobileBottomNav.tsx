@@ -43,6 +43,7 @@ import { SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
 import { APP_CONFIG, NAV_GROUPS, type NavItemConfig } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
+import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useTransitionNavigate } from '@/lib/view-transition'
 
@@ -107,6 +108,7 @@ export function MobileBottomNav() {
   const location = useLocation()
   const { user } = useAuth()
   const { settings, workspaces, addWorkspace } = useAppSettings()
+  const { t } = useI18n()
   const transitionNavigate = useTransitionNavigate()
 
   const dockRowRef = useRef<HTMLDivElement | null>(null)
@@ -209,25 +211,18 @@ export function MobileBottomNav() {
   }, [clearTimers])
 
   const measureRestingPill = useCallback(() => {
-    const navEl = navRef.current
-    if (!navEl || activeIndex < 0) {
+    if (activeIndex < 0) {
       setRestingPill(null)
       return
     }
     const activeEl = tabRefs.current[activeIndex]
-    if (!activeEl) {
-      setRestingPill(null)
-      return
-    }
-    const navRect = navEl.getBoundingClientRect()
-    const btnRect = activeEl.getBoundingClientRect()
-    if (btnRect.width <= 0) {
+    if (!activeEl || activeEl.offsetWidth <= 0) {
       setRestingPill(null)
       return
     }
     setRestingPill({
-      left: btnRect.left - navRect.left,
-      width: btnRect.width,
+      left: activeEl.offsetLeft,
+      width: activeEl.offsetWidth,
     })
   }, [activeIndex])
 
@@ -274,23 +269,37 @@ export function MobileBottomNav() {
       clearTimers()
 
       const dockRect = dockEl.getBoundingClientRect()
-      const toRelRect = (el: HTMLElement): RectBox => {
-        const r = el.getBoundingClientRect()
-        return {
-          left: r.left - dockRect.left,
-          top: r.top - dockRect.top,
-          width: r.width,
-          height: r.height,
-        }
-      }
+      const navEl = navRef.current
+      const navRect = navEl?.getBoundingClientRect()
+      const navContentLeft =
+        navEl && navRect ? navRect.left - dockRect.left + navEl.clientLeft : 0
+      const navContentTop =
+        navEl && navRect ? navRect.top - dockRect.top + navEl.clientTop : 0
 
       const tabRects: RectBox[] = dockItems.map((_, idx) => {
         const el = tabRefs.current[idx]
         return el
-          ? toRelRect(el)
-          : { left: 0, top: 0, width: 0, height: dockRect.height }
+          ? {
+              left: navContentLeft + el.offsetLeft,
+              top: navContentTop + el.offsetTop,
+              width: el.offsetWidth,
+              height: el.offsetHeight,
+            }
+          : { left: 0, top: 6, width: 0, height: Math.max(44, dockRect.height - 12) }
       })
-      const menuRect = menuBtnRef.current ? toRelRect(menuBtnRef.current) : null
+      const menuEl = menuBtnRef.current
+      const menuHitLeft = menuEl ? menuEl.offsetLeft : null
+      const menuRect: RectBox | null = menuEl
+        ? {
+            left: menuEl.offsetLeft + 4,
+            top: tabRects.length > 0 ? tabRects[0].top : menuEl.offsetTop + 6,
+            width: Math.max(48, menuEl.offsetWidth - 8),
+            height:
+              tabRects.length > 0
+                ? tabRects[0].height
+                : Math.max(44, menuEl.offsetHeight - 12),
+          }
+        : null
       const prevActiveIndex = activeIndex
       const itemsSnapshot = dockItems
 
@@ -331,7 +340,7 @@ export function MobileBottomNav() {
           return null
         }
 
-        if (menuRect && relX >= menuRect.left - 8) {
+        if (menuHitLeft !== null && relX >= menuHitLeft - 8) {
           return { type: 'menu' }
         }
 
@@ -452,7 +461,7 @@ export function MobileBottomNav() {
           setLens({
             phase: 'settling',
             ...targetRect,
-            target: currentTarget,
+            target: null,
             fadeOut: false,
           })
           if (targetItem) {
@@ -461,7 +470,7 @@ export function MobileBottomNav() {
           settleTimerRef.current = window.setTimeout(() => {
             setLens(null)
             settleTimerRef.current = null
-          }, 230)
+          }, 210)
           return
         }
 
@@ -477,11 +486,11 @@ export function MobileBottomNav() {
           menuOpenTimerRef.current = window.setTimeout(() => {
             setMenuOpen(true)
             menuOpenTimerRef.current = null
-          }, 110)
+          }, 170)
           settleTimerRef.current = window.setTimeout(() => {
             setLens(null)
             settleTimerRef.current = null
-          }, 360)
+          }, 300)
           return
         }
 
@@ -495,7 +504,7 @@ export function MobileBottomNav() {
         settleTimerRef.current = window.setTimeout(() => {
           setLens(null)
           settleTimerRef.current = null
-        }, 360)
+        }, 300)
       }
 
       const onPointerCancel = (cancelEvent: PointerEvent) => {
@@ -516,7 +525,7 @@ export function MobileBottomNav() {
         settleTimerRef.current = window.setTimeout(() => {
           setLens(null)
           settleTimerRef.current = null
-        }, 360)
+        }, 300)
       }
 
       window.addEventListener('pointermove', onPointerMove, { passive: false })
@@ -558,7 +567,7 @@ export function MobileBottomNav() {
       description: form.description,
       isDefault: form.isDefault,
     })
-    toast.success(`已创建项目空间「${created.name}」`)
+    toast.success(t('sidebar.wsCreated', { name: created.name }))
     setCreateOpen(false)
     setMenuOpen(false)
     setForm({ name: '', description: '', isDefault: false })
@@ -566,8 +575,9 @@ export function MobileBottomNav() {
   }
 
   const isDragging = lens?.phase === 'dragging'
-  const hoveredTabIndex = lens?.target?.type === 'tab' ? lens.target.index : -1
-  const hoveredMenu = lens?.target?.type === 'menu'
+  const hoveredTabIndex =
+    isDragging && lens?.target?.type === 'tab' ? lens.target.index : -1
+  const hoveredMenu = isDragging && lens?.target?.type === 'menu'
 
   return (
     <>
@@ -580,8 +590,8 @@ export function MobileBottomNav() {
           {dockItems.length > 0 && (
             <nav
               ref={navRef}
-              aria-label="移动端快捷导航"
-              className="app-glass-dock relative flex h-[4.75rem] min-h-[68px] min-w-0 flex-1 items-center justify-around gap-1 rounded-full p-1.5"
+              aria-label={t('dock.navAria')}
+              className="app-glass-dock relative flex h-[4.75rem] min-h-[68px] min-w-0 flex-1 items-center justify-around gap-1 rounded-full p-1.5 backdrop-blur-2xl backdrop-saturate-150"
             >
               <span
                 aria-hidden="true"
@@ -633,7 +643,7 @@ export function MobileBottomNav() {
                       <item.icon className="size-[1.15rem] shrink-0" />
                     </span>
                     <span className="max-w-full shrink-0 truncate text-xs leading-[1.25] font-medium">
-                      {item.shortLabel || item.label}
+                      {t(item.shortLabelKey || item.labelKey)}
                     </span>
                   </button>
                 )
@@ -645,7 +655,7 @@ export function MobileBottomNav() {
             ref={menuBtnRef}
             type="button"
             data-dock-item=""
-            aria-label={menuOpen ? '关闭菜单' : '打开完整菜单'}
+            aria-label={menuOpen ? t('dock.closeMenu') : t('dock.openMenu')}
             aria-expanded={menuOpen}
             onPointerDown={(e) => handleDockPointerDown(e, { type: 'menu' })}
             onClick={() => {
@@ -653,7 +663,7 @@ export function MobileBottomNav() {
               setMenuOpen((prev) => !prev)
             }}
             className={cn(
-              'app-glass-dock relative z-10 flex h-[4.75rem] min-h-[68px] min-w-[5.25rem] shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-1.5 rounded-full px-5 py-1.5 text-foreground outline-none transition-[background-color,transform] duration-200 ease-out hover:bg-accent/60 motion-reduce:transition-none',
+              'app-glass-dock relative z-10 flex h-[4.75rem] min-h-[68px] min-w-[5.75rem] shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-1.5 rounded-full px-5 py-1.5 text-foreground outline-none backdrop-blur-2xl backdrop-saturate-150 transition-[background-color,transform] duration-200 ease-out hover:bg-accent/60 motion-reduce:transition-none',
               hoveredMenu && 'scale-[1.06]',
             )}
           >
@@ -670,7 +680,9 @@ export function MobileBottomNav() {
                 />
               )}
             </span>
-            <span className="shrink-0 text-xs leading-[1.25] font-medium">菜单</span>
+            <span className="shrink-0 text-xs leading-[1.25] font-medium">
+              {t('dock.menuLabel')}
+            </span>
           </button>
 
           {lens && (
@@ -679,17 +691,21 @@ export function MobileBottomNav() {
               style={{
                 width: `${lens.width}px`,
                 height: `${lens.height}px`,
-                transform: `translate3d(${lens.left}px, ${lens.top}px, 0) scale(${
-                  isDragging ? '1.06, 1.12' : '1, 1'
-                })`,
+                transform: `translate3d(${lens.left}px, ${lens.top}px, 0)`,
                 opacity: lens.fadeOut ? 0 : 1,
               }}
               className={cn(
-                'app-glass-lens pointer-events-none absolute top-0 left-0 z-20 rounded-full',
+                'pointer-events-none absolute top-0 left-0 z-20',
+                lens.phase === 'dragging' && 'app-glass-lens-drag',
                 lens.phase === 'spring-back' && 'app-glass-lens-spring',
                 lens.phase === 'settling' && 'app-glass-lens-settle',
               )}
-            />
+            >
+              <div
+                data-lifted={isDragging ? 'true' : 'false'}
+                className="app-glass-lens app-glass-lens-surface size-full rounded-full"
+              />
+            </div>
           )}
         </div>
       </div>
@@ -712,8 +728,8 @@ export function MobileBottomNav() {
               <SheetTitle className="truncate text-sm font-semibold">
                 {settings.siteName}
               </SheetTitle>
-              <SheetDescription className="truncate text-xs text-muted-foreground">
-                {settings.siteSubtitle}
+              <SheetDescription className="sr-only">
+                {t('dock.openMenu')}
               </SheetDescription>
             </div>
           </SheetHeader>
@@ -723,7 +739,7 @@ export function MobileBottomNav() {
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
             {visibleGroups.map((group) => (
               <SidebarGroup key={group.id}>
-                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupLabel>{t(group.labelKey)}</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {group.items.map((item) => {
@@ -745,7 +761,7 @@ export function MobileBottomNav() {
                               onClick={(e) => handleNavClick(e, item.to)}
                             >
                               <item.icon />
-                              <span>{item.label}</span>
+                              <span>{t(item.labelKey)}</span>
                             </NavLink>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
@@ -757,10 +773,10 @@ export function MobileBottomNav() {
             ))}
 
             <SidebarGroup>
-              <SidebarGroupLabel>项目空间</SidebarGroupLabel>
+              <SidebarGroupLabel>{t('sidebar.workspaces')}</SidebarGroupLabel>
               <SidebarGroupAction
-                title="新建项目空间"
-                aria-label="新建项目空间"
+                title={t('sidebar.createWorkspace')}
+                aria-label={t('sidebar.createWorkspace')}
                 onClick={() => setCreateOpen(true)}
               >
                 <PlusIcon />
@@ -809,29 +825,29 @@ export function MobileBottomNav() {
           className="flex flex-col gap-0 rounded-t-3xl border-t border-border/70 bg-popover p-0"
         >
           <SheetHeader className="px-4 pt-4 pb-3">
-            <SheetTitle>新建项目空间</SheetTitle>
-            <SheetDescription>创建后将自动跳转至对应视图。</SheetDescription>
+            <SheetTitle>{t('sidebar.createWorkspace')}</SheetTitle>
+            <SheetDescription>{t('sidebar.createWorkspaceDescMobile')}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleCreateWorkspace} className="flex flex-col">
             <div className="px-4 py-3">
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="mb-ws-name">空间名称</FieldLabel>
+                  <FieldLabel htmlFor="mb-ws-name">{t('sidebar.wsName')}</FieldLabel>
                   <Input
                     id="mb-ws-name"
                     value={form.name}
                     onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="例如：增长实验 或 客户端"
+                    placeholder={t('sidebar.wsNamePlaceholder')}
                     required
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="mb-ws-desc">空间说明</FieldLabel>
+                  <FieldLabel htmlFor="mb-ws-desc">{t('sidebar.wsDesc')}</FieldLabel>
                   <Input
                     id="mb-ws-desc"
                     value={form.description}
                     onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="简述用途与归属团队"
+                    placeholder={t('sidebar.wsDescPlaceholder')}
                   />
                 </Field>
                 <Field
@@ -839,8 +855,8 @@ export function MobileBottomNav() {
                   className="items-center justify-between rounded-lg border p-3"
                 >
                   <div>
-                    <FieldLabel htmlFor="mb-ws-default">设为默认空间</FieldLabel>
-                    <FieldDescription>新建资源未指定空间时将归入默认空间。</FieldDescription>
+                    <FieldLabel htmlFor="mb-ws-default">{t('sidebar.wsDefault')}</FieldLabel>
+                    <FieldDescription>{t('sidebar.wsDefaultDesc')}</FieldDescription>
                   </div>
                   <Switch
                     id="mb-ws-default"
@@ -852,9 +868,9 @@ export function MobileBottomNav() {
             </div>
             <SheetFooter className="flex-row justify-end gap-2 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                取消
+                {t('common.cancel')}
               </Button>
-              <Button type="submit">创建空间</Button>
+              <Button type="submit">{t('sidebar.wsSubmit')}</Button>
             </SheetFooter>
           </form>
         </SheetContent>

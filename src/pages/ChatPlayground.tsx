@@ -34,6 +34,7 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { CHAT_PRESETS } from '@/data/mock-data'
+import { useI18n } from '@/i18n'
 
 interface ChatMsg {
   id: string
@@ -43,19 +44,28 @@ interface ChatMsg {
   meta?: string
 }
 
-const STARTER_PROMPTS = [
+const STARTER_PROMPTS_ZH = [
   '帮我梳理控制台导航结构',
   '解释 OKLCH 语义令牌用法',
   '给出一个 CRUD 抽屉组件示例',
 ] as const
 
+const STARTER_PROMPTS_EN = [
+  'Outline the console navigation structure',
+  'Explain OKLCH semantic color tokens',
+  'Show a CRUD drawer component example',
+] as const
+
 export function ChatPlaygroundPage() {
+  const { locale, t } = useI18n()
   const [presetId, setPresetId] = useState<string>(CHAT_PRESETS[0].value)
   const [mode, setMode] = useState<'standard' | 'thinking' | 'concise'>('thinking')
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
   const timerRef = useRef<number | null>(null)
+
+  const starterPrompts = locale === 'en-US' ? STARTER_PROMPTS_EN : STARTER_PROMPTS_ZH
 
   const preset =
     CHAT_PRESETS.find((item) => item.value === presetId) ?? CHAT_PRESETS[0]
@@ -135,20 +145,20 @@ export function ChatPlaygroundPage() {
     <div className="flex h-[calc(100svh-12rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100svh-6.5rem)]">
       <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
         <CardHeader className="gap-0 border-b p-0">
-          <CardTitle className="sr-only">流式对话演示</CardTitle>
+          <CardTitle className="sr-only">{t('chat.title')}</CardTitle>
 
           {/* Desktop toolbar */}
           <div className="hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:flex">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="shrink-0 text-xs font-medium whitespace-nowrap text-muted-foreground">
-                  预设
+                  {t('chat.presetLabel')}
                 </span>
                 <Combobox
                   value={presetId}
                   onValueChange={setPresetId}
-                  placeholder="选择对话预设"
-                  searchPlaceholder="搜索预设..."
+                  placeholder={t('chat.presetPlaceholder')}
+                  searchPlaceholder={t('chat.presetSearch')}
                   searchable={false}
                   className="w-44"
                   options={presetOptions}
@@ -163,9 +173,9 @@ export function ChatPlaygroundPage() {
                 size="sm"
                 spacing={1}
               >
-                <ToggleGroupItem value="standard">标准对话</ToggleGroupItem>
-                <ToggleGroupItem value="thinking">深度思考</ToggleGroupItem>
-                <ToggleGroupItem value="concise">精简模式</ToggleGroupItem>
+                <ToggleGroupItem value="standard">{t('chat.modeStandard')}</ToggleGroupItem>
+                <ToggleGroupItem value="thinking">{t('chat.modeThinking')}</ToggleGroupItem>
+                <ToggleGroupItem value="concise">{t('chat.modeConcise')}</ToggleGroupItem>
               </ToggleGroup>
             </div>
 
@@ -180,7 +190,7 @@ export function ChatPlaygroundPage() {
                 disabled={streaming || !messages.length}
               >
                 <Trash2Icon data-icon="inline-start" />
-                清空对话
+                {t('chat.clear')}
               </Button>
             </div>
           </div>
@@ -191,8 +201,8 @@ export function ChatPlaygroundPage() {
               <Combobox
                 value={presetId}
                 onValueChange={setPresetId}
-                placeholder="选择对话预设"
-                searchPlaceholder="搜索预设..."
+                placeholder={t('chat.presetPlaceholder')}
+                searchPlaceholder={t('chat.presetSearch')}
                 searchable={false}
                 className="min-w-0 flex-1"
                 options={presetOptions}
@@ -200,7 +210,7 @@ export function ChatPlaygroundPage() {
               <Button
                 variant="outline"
                 size="icon-sm"
-                aria-label="清空对话"
+                aria-label={t('chat.clear')}
                 onClick={() => setMessages([])}
                 disabled={streaming || !messages.length}
                 className="shrink-0"
@@ -219,13 +229,13 @@ export function ChatPlaygroundPage() {
               className="grid w-full grid-cols-3"
             >
               <ToggleGroupItem value="standard" className="w-full justify-center">
-                标准对话
+                {t('chat.modeStandard')}
               </ToggleGroupItem>
               <ToggleGroupItem value="thinking" className="w-full justify-center">
-                深度思考
+                {t('chat.modeThinking')}
               </ToggleGroupItem>
               <ToggleGroupItem value="concise" className="w-full justify-center">
-                精简模式
+                {t('chat.modeConcise')}
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
@@ -239,14 +249,12 @@ export function ChatPlaygroundPage() {
                   {messages.length === 0 && (
                     <Empty>
                       <EmptyHeader>
-                        <EmptyTitle>开始一次流式对话演示</EmptyTitle>
-                        <EmptyDescription>
-                          直接复用 MessageScroller、Message、Bubble 与 Trace 组件，可无缝替换为真实 SSE 接口。
-                        </EmptyDescription>
+                        <EmptyTitle>{t('chat.emptyTitle')}</EmptyTitle>
+                        <EmptyDescription>{t('chat.emptyDesc')}</EmptyDescription>
                       </EmptyHeader>
                       <EmptyContent className="max-w-lg">
                         <div className="flex flex-wrap justify-center gap-2">
-                          {STARTER_PROMPTS.map((prompt) => (
+                          {starterPrompts.map((prompt) => (
                             <Button
                               key={prompt}
                               type="button"
@@ -271,7 +279,7 @@ export function ChatPlaygroundPage() {
                       <Message align={m.role === 'user' ? 'end' : 'start'}>
                         <MessageContent>
                           <MessageHeader>
-                            {m.role === 'user' ? '你' : preset.label}
+                            {m.role === 'user' ? t('chat.you') : preset.label}
                           </MessageHeader>
                           {m.reasoning && (
                             <Trace>
@@ -288,7 +296,9 @@ export function ChatPlaygroundPage() {
                                       <BrainIcon />
                                     </TraceIcon>
                                     <TraceTitle>
-                                      {streaming && !m.content ? '思考中' : '思考过程'}
+                                      {streaming && !m.content
+                                        ? t('chat.thinking')
+                                        : t('chat.reasoning')}
                                     </TraceTitle>
                                   </TraceLine>
                                 </TraceCollapsibleTrigger>
@@ -305,7 +315,9 @@ export function ChatPlaygroundPage() {
                             <BubbleContent className="whitespace-pre-wrap">
                               {m.content ||
                                 (streaming ? (
-                                  <span className="text-muted-foreground">生成中...</span>
+                                  <span className="text-muted-foreground">
+                                    {t('chat.generating')}
+                                  </span>
                                 ) : (
                                   '—'
                                 ))}
@@ -328,7 +340,7 @@ export function ChatPlaygroundPage() {
             <InputGroup>
               <InputGroupTextarea
                 rows={1}
-                placeholder="输入演示消息，Enter 发送，Shift+Enter 换行..."
+                placeholder={t('chat.inputPlaceholder')}
                 className="min-h-10 max-h-32 resize-none py-2 text-sm"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -342,7 +354,7 @@ export function ChatPlaygroundPage() {
               <InputGroupAddon align="inline-end">
                 <Button
                   size="icon-sm"
-                  aria-label="发送消息"
+                  aria-label={t('chat.sendAria')}
                   className="sm:hidden"
                   disabled={streaming || !input.trim()}
                   onClick={() => send()}
@@ -360,7 +372,7 @@ export function ChatPlaygroundPage() {
                   ) : (
                     <SendIcon data-icon="inline-start" />
                   )}
-                  发送
+                  {t('chat.send')}
                 </Button>
               </InputGroupAddon>
             </InputGroup>

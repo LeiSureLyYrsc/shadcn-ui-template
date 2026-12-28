@@ -27,20 +27,22 @@ import { DetailSections } from '@/components/common/DetailSections'
 import { HighlightedCodeBlock } from '@/components/common/HighlightedCodeBlock'
 import { PageHeader } from '@/components/common/PageHeader'
 import { INITIAL_LOGS } from '@/data/mock-data'
+import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
 import { pageLoading } from '@/lib/page-loading'
 import type { ActivityLogItem } from '@/types'
 
 const LEVEL_META: Record<
   ActivityLogItem['level'],
-  { label: string; variant: 'info' | 'warning' | 'destructive' }
+  { labelKey: 'level.info' | 'level.warning' | 'level.error'; variant: 'info' | 'warning' | 'destructive' }
 > = {
-  info: { label: '信息', variant: 'info' },
-  warning: { label: '警告', variant: 'warning' },
-  error: { label: '错误', variant: 'destructive' },
+  info: { labelKey: 'level.info', variant: 'info' },
+  warning: { labelKey: 'level.warning', variant: 'warning' },
+  error: { labelKey: 'level.error', variant: 'destructive' },
 }
 
 export function ActivityLogsPage() {
+  const { locale, t } = useI18n()
   const [logs] = useState<ActivityLogItem[]>(INITIAL_LOGS)
   const [search, setSearch] = useState('')
   const [levelFilter, setLevelFilter] = useState('all')
@@ -51,10 +53,10 @@ export function ActivityLogsPage() {
   const moduleOptions = useMemo(() => {
     const unique = Array.from(new Set(logs.map((l) => l.module)))
     return [
-      { value: 'all', label: '全部模块' },
+      { value: 'all', label: t('logs.allModules') },
       ...unique.map((m) => ({ value: m, label: m })),
     ]
-  }, [logs])
+  }, [logs, t])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -73,19 +75,18 @@ export function ActivityLogsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="操作日志"
-        description="按级别、模块与状态多维检索，点击任意行在右侧抽屉查看结构化详情与 JSON 载荷"
+        title={t('nav.logs')}
         actions={
           <Button
             variant="outline"
             size="sm"
             onClick={() => {
               pageLoading.pulse(320)
-              toast.success('日志视图已刷新')
+              toast.success(t('logs.refreshed'))
             }}
           >
             <RefreshCwIcon data-icon="inline-start" />
-            刷新
+            {t('common.refresh')}
           </Button>
         }
       />
@@ -94,7 +95,7 @@ export function ActivityLogsPage() {
         <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="text-base tabular-nums">
-              审计记录 ({filtered.length})
+              {t('logs.listTitle', { count: filtered.length })}
             </CardTitle>
             <ToggleGroup
               type="single"
@@ -103,9 +104,9 @@ export function ActivityLogsPage() {
               value={statusFilter}
               onValueChange={(v) => v && setStatusFilter(v)}
             >
-              <ToggleGroupItem value="all">全部</ToggleGroupItem>
-              <ToggleGroupItem value="ok">成功</ToggleGroupItem>
-              <ToggleGroupItem value="error">异常</ToggleGroupItem>
+              <ToggleGroupItem value="all">{t('common.all')}</ToggleGroupItem>
+              <ToggleGroupItem value="ok">{t('status.ok')}</ToggleGroupItem>
+              <ToggleGroupItem value="error">{t('status.error')}</ToggleGroupItem>
             </ToggleGroup>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -114,7 +115,7 @@ export function ActivityLogsPage() {
                 <SearchIcon />
               </InputGroupAddon>
               <InputGroupInput
-                placeholder="搜索请求 ID、操作者、消息..."
+                placeholder={t('logs.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -125,10 +126,10 @@ export function ActivityLogsPage() {
               onValueChange={setLevelFilter}
               className="w-36"
               options={[
-                { value: 'all', label: '全部级别' },
-                { value: 'info', label: '信息' },
-                { value: 'warning', label: '警告' },
-                { value: 'error', label: '错误' },
+                { value: 'all', label: t('logs.allLevels') },
+                { value: 'info', label: t('level.info') },
+                { value: 'warning', label: t('level.warning') },
+                { value: 'error', label: t('level.error') },
               ]}
             />
             <Combobox
@@ -143,8 +144,8 @@ export function ActivityLogsPage() {
           {filtered.length === 0 ? (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>暂无匹配日志</EmptyTitle>
-                <EmptyDescription>请尝试调整筛选条件。</EmptyDescription>
+                <EmptyTitle>{t('logs.emptyTitle')}</EmptyTitle>
+                <EmptyDescription>{t('logs.emptyDesc')}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -152,13 +153,13 @@ export function ActivityLogsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>时间</TableHead>
-                    <TableHead>级别</TableHead>
-                    <TableHead>模块 / 动作</TableHead>
-                    <TableHead>操作者</TableHead>
-                    <TableHead>消息</TableHead>
-                    <TableHead className="text-right">耗时</TableHead>
-                    <TableHead>IP</TableHead>
+                    <TableHead>{t('logs.colTime')}</TableHead>
+                    <TableHead>{t('logs.colLevel')}</TableHead>
+                    <TableHead>{t('logs.colModule')}</TableHead>
+                    <TableHead>{t('logs.colActor')}</TableHead>
+                    <TableHead>{t('logs.colMessage')}</TableHead>
+                    <TableHead className="text-right">{t('logs.colDuration')}</TableHead>
+                    <TableHead>{t('logs.colIp')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -171,10 +172,10 @@ export function ActivityLogsPage() {
                         onClick={() => setSelected(item)}
                       >
                         <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(item.createdAt)}
+                          {formatDateTime(item.createdAt, locale)}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={meta.variant}>{meta.label}</Badge>
+                          <Badge variant={meta.variant}>{t(meta.labelKey)}</Badge>
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col">
@@ -205,7 +206,7 @@ export function ActivityLogsPage() {
       <Sheet open={Boolean(selected)} onOpenChange={(open) => !open && setSelected(null)}>
         <SheetContent size="lg" className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>日志详情 · {selected?.requestId}</SheetTitle>
+            <SheetTitle>{t('logs.detailTitle', { id: selected?.requestId ?? '' })}</SheetTitle>
             <SheetDescription>{selected?.message}</SheetDescription>
           </SheetHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-2">
@@ -215,23 +216,23 @@ export function ActivityLogsPage() {
                   sections={[
                     {
                       id: 'meta',
-                      title: '请求元信息',
+                      title: t('logs.sectionMeta'),
                       kind: 'kv_grid',
                       data: {
-                        请求ID: selected.requestId,
-                        时间: formatDateTime(selected.createdAt),
-                        操作者: selected.actor,
-                        模块: selected.module,
-                        动作: selected.action,
-                        级别: LEVEL_META[selected.level].label,
-                        耗时: `${selected.durationMs} ms`,
-                        客户端IP: selected.clientIp,
+                        [t('logs.metaRequestId')]: selected.requestId,
+                        [t('logs.metaTime')]: formatDateTime(selected.createdAt, locale),
+                        [t('logs.metaActor')]: selected.actor,
+                        [t('logs.metaModule')]: selected.module,
+                        [t('logs.metaAction')]: selected.action,
+                        [t('logs.metaLevel')]: t(LEVEL_META[selected.level].labelKey),
+                        [t('logs.metaDuration')]: `${selected.durationMs} ms`,
+                        [t('logs.metaIp')]: selected.clientIp,
                       },
                     },
                   ]}
                 />
                 <HighlightedCodeBlock
-                  title="结构化载荷 (JSON)"
+                  title={t('logs.payloadTitle')}
                   language="json"
                   code={JSON.stringify(selected.detail, null, 2)}
                   size="sm"

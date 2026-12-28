@@ -7,6 +7,7 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 import { TEMPLATE_REPO_LINK } from '@/config'
+import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 function GitHubMark() {
@@ -24,7 +25,9 @@ export function SidebarRepoLink({
   className?: string
   onNavigate?: () => void
 }) {
+  const { t } = useI18n()
   if (!TEMPLATE_REPO_LINK) return null
+  const label = t(TEMPLATE_REPO_LINK.labelKey)
 
   return (
     <SidebarGroup className={cn(className)}>
@@ -33,7 +36,7 @@ export function SidebarRepoLink({
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              tooltip={TEMPLATE_REPO_LINK.label}
+              tooltip={label}
               className="text-muted-foreground transition-colors duration-150 hover:text-sidebar-accent-foreground"
             >
               <a
@@ -44,7 +47,7 @@ export function SidebarRepoLink({
               >
                 <GitHubMark />
                 <span className="flex-1 truncate transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0">
-                  {TEMPLATE_REPO_LINK.label}
+                  {label}
                 </span>
                 <ExternalLinkIcon
                   aria-hidden="true"

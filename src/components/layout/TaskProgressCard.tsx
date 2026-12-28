@@ -1,21 +1,11 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2Icon, XCircleIcon, XIcon } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
-import { cn } from '@/lib/utils'
-import type { OverlayPosition, TaskProgressItem } from '@/types'
-
-const POSITION_CLASSES: Record<OverlayPosition, string> = {
-  'top-left': 'top-0 left-0',
-  'top-center': 'top-0 left-1/2 -translate-x-1/2',
-  'top-right': 'top-0 right-0',
-  'bottom-left': 'bottom-0 left-0',
-  'bottom-center': 'bottom-0 left-1/2 -translate-x-1/2',
-  'bottom-right': 'bottom-0 right-0',
-}
+import { translate } from '@/i18n'
+import type { Locale, TaskProgressItem } from '@/types'
 
 export function useTaskEventSource(streamUrl: string | null) {
   const [task, setTask] = useState<TaskProgressItem | null>(null)
@@ -46,57 +36,60 @@ export function useTaskEventSource(streamUrl: string | null) {
   return task
 }
 
-export function TaskProgressCard({
+export function TaskProgressToastCard({
   task,
-  position = 'bottom-left',
+  locale = 'zh-CN',
   onClose,
 }: {
-  task: TaskProgressItem | null
-  position?: OverlayPosition
+  task: TaskProgressItem
+  locale?: Locale
   onClose: () => void
 }) {
-  if (!task) return null
   const pct = task.total > 0 ? Math.round((task.done / task.total) * 100) : 100
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+    translate(locale, key, vars)
 
   return (
-    <div
-      className={cn(
-        'pointer-events-auto absolute w-80 max-w-full',
-        POSITION_CLASSES[position],
-      )}
-    >
-      <Card className="shadow-lg">
-        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-          <CardTitle className="flex min-w-0 items-center gap-2 text-sm">
-            {task.status === 'running' ? (
-              <Spinner />
-            ) : task.status === 'completed' ? (
-              <CheckCircle2Icon className="shrink-0 text-success" />
-            ) : (
-              <XCircleIcon className="shrink-0 text-destructive" />
-            )}
-            <span className="truncate">{task.title}</span>
-          </CardTitle>
-          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="关闭任务卡片">
-            <XIcon />
-          </Button>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <Progress value={pct} />
-          <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
-            <span>
-              {task.done} / {task.total}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Badge variant="success">成功 {task.succeeded}</Badge>
-              {task.failed > 0 && <Badge variant="destructive">失败 {task.failed}</Badge>}
-            </div>
-          </div>
-          {task.error && (
-            <p className="text-xs text-destructive">{task.error}</p>
+    <div className="flex w-[340px] max-w-full flex-col gap-2.5 rounded-lg border bg-popover p-3.5 text-popover-foreground shadow-lg">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+          {task.status === 'running' ? (
+            <Spinner className="shrink-0" />
+          ) : task.status === 'completed' ? (
+            <CheckCircle2Icon className="size-4 shrink-0 text-success" />
+          ) : (
+            <XCircleIcon className="size-4 shrink-0 text-destructive" />
           )}
-        </CardContent>
-      </Card>
+          <span className="truncate">{task.title}</span>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          onClick={onClose}
+          aria-label={t('task.closeAria')}
+          className="shrink-0"
+        >
+          <XIcon />
+        </Button>
+      </div>
+      <Progress value={pct} className="h-1.5" />
+      <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+        <span>
+          {task.done} / {task.total}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <Badge variant="success">
+            {t('task.succeeded', { count: task.succeeded })}
+          </Badge>
+          {task.failed > 0 && (
+            <Badge variant="destructive">
+              {t('task.failed', { count: task.failed })}
+            </Badge>
+          )}
+        </div>
+      </div>
+      {task.error && <p className="text-xs text-destructive">{task.error}</p>}
     </div>
   )
 }

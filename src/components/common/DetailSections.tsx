@@ -3,6 +3,7 @@ import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useI18n } from '@/i18n'
 import type { DetailSection } from '@/types'
 
 interface ProgressItem {
@@ -14,6 +15,7 @@ interface ProgressItem {
 }
 
 export function DetailSections({ sections }: { sections: DetailSection[] }) {
+  const { t } = useI18n()
   if (!sections.length) return null
 
   return (
@@ -81,7 +83,7 @@ export function DetailSections({ sections }: { sections: DetailSection[] }) {
                           <span>
                             {remaining.toLocaleString()} / {total.toLocaleString()}
                           </span>
-                          {item.active === false && <Badge variant="outline">已停用</Badge>}
+                          {item.active === false && <Badge variant="outline">{t('detail.disabled')}</Badge>}
                         </div>
                       </div>
                       <Progress value={pct} />

@@ -31,9 +31,12 @@ export function formatPercent(
   return `${value.toFixed(digits)}%`
 }
 
-export function formatDateTime(iso: string | null | undefined): string {
+export function formatDateTime(
+  iso: string | null | undefined,
+  locale = 'zh-CN',
+): string {
   if (!iso) return '—'
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleString('zh-CN', { hour12: false })
+  return date.toLocaleString(locale, { hour12: false })
 }

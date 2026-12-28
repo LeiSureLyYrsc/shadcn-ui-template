@@ -28,10 +28,15 @@
 - `apiFetch`（`src/lib/api.ts`）默认会自动驱动顶部加载条；对于后台轮询或静默请求，传入 `{ skipLoadingBar: true }` 避免反复触发加载条。
 
 ### 1.4 常见视觉排障要点
-- **覆盖层被截断或撕裂**：主题切换使用整屏 View Transitions（`html.app-theme-transition * { view-transition-name: none !important; }`），不要再给 `<main>` 或局部区域常驻 `view-transition-name`；路由过渡保持在容器内 `.app-page-enter`（`fill-mode: backwards`）。
+- **覆盖层被截断或撕裂**：主题切换使用整屏 View Transitions（`html.app-theme-transition * { view-transition-name: none !important; }`），不要再给 `<main>` 或局部区域常驻 `view-transition-name`；路由过渡保持在容器内 `.app-page-enter`（桌面端与非底栏页面为轻微上浮淡入，`<768px` 底栏标签页切换按顺序使用 `.app-page-slide-from-right` / `.app-page-slide-from-left` 左右滑动，`fill-mode: backwards`）。
+- **头像菜单连续点击按压反馈**：`SidebarUserMenu` 触发按钮使用 `[data-tap-animated]` 配合 `app-tap-press` 关键帧（在 `onPointerDown` 与 `DropdownMenuContent` 的 `onPointerDownOutside` 命中触发器区域时重触发），避免 Radix `modal` 拦截层导致二次点击失去缩放反馈。
 - **壁纸渐模糊失效**：`WallpaperBackdrop.tsx` 依赖多层 `<img>` 的内联 `filter: blur(...)` + `maskImage` / `WebkitMaskImage`，切勿改成 `backdrop-filter + mask-image`。
 - **抽屉被压窄、关闭跳变或滚动异常**：右侧 `SheetContent` 使用 `size="md" | "lg" | "xl"`，不要添加 `sm:max-w-sm/md/lg`；动态切换 `size` 的受控抽屉需将 `open` 与 `size` 拆成两个独立状态（关闭时不要把 `size` 置空回退到 `lg`），避免收起动画期间宽度突跳；滚动内容区使用 `min-h-0 flex-1 overflow-y-auto`。
-- **进度卡片与 Toast 层级**：`TaskProgressViewport`（`z-10`）与 `PageToasterViewport`（`z-60`）均渲染在内容区 `grid` 内（`sticky top-14`），绝不遮挡侧栏与顶栏，顶部中上/左上/右上自动落在 `TopBar` 下方，手机端底部自动避开悬浮底栏；Toast 默认开启右上角关闭按钮，层级严格保持 `<main> z-0 < TaskProgressViewport z-10 < TopBar z-20 < MobileBottomNav z-30 < Sheet z-50 < PageToasterViewport z-60`。
+- **进度卡片与 Toast 统一通道**：后台任务进度已合并进 Sonner Toast（`toast.custom()` 原地更新，`src/context/task-progress.tsx`），共用 `settings.toastPosition` 六宫格位置配置；`PageToasterViewport`（`z-60`）渲染在内容区 `grid` 内（`sticky top-14`），绝不遮挡侧栏与顶栏，手机端底部自动避开悬浮底栏。
+- **侧栏选中与聚焦区分**：`--sidebar-active` 负责选中态（比 `--sidebar-accent` 更深），`hover` / `focus-visible` 保持原 `--sidebar-accent`；`SidebarMenu` 使用 `gap-1` 防止相邻选中项与聚焦项背景色重合。
+- **开关内联加载态**：`Switch` 支持 `loading` 属性，旋转图标直接渲染在滑块圆点（`Thumb`）内，避免外部插入 Spinner 挤压表格列宽。
+- **国际化（i18n）**：内置轻量类型安全 `src/i18n/`（`zh-CN` / `en-US`）与 `useI18n()`，通过 `LanguageToggle` 或系统设置切换并持久化到 `localStorage`。
+- **认证舞台**：参考 `passport.mahoutsukai.cn/login` 采用无卡片边框的右侧半屏磨砂面板（`.app-auth-pane`，`360px` 居中表单），桌面端背景壁纸保持自左向右渐强高斯模糊，移动端展开为全屏磨砂 + 胶囊形输入框。
 - **移动端适配**：手机端隐藏左侧桌面侧栏触发器，改用 `MobileBottomNav` 分体式液态玻璃悬浮底栏（`h-[4.75rem] min-h-[68px]` 左侧主胶囊按视口宽度展示 3~4 个高频入口，溢出项隐藏；右侧等高椭圆「菜单」按钮永久常驻）。支持长按（`180ms` 或横向滑动 `≥10px`）唤起 `app-glass-lens` 液态玻璃折射透镜拖动切换页面；拖动至「菜单」按钮松手时不会切换页面，透镜弹性回弹至拖动前位置并展开 `side="bottom"` 上拉菜单（直接复用桌面侧边栏原语 `SidebarGroup` / `SidebarMenu` / `SidebarUserMenu`）。导航短标题与固定优先级在 `src/config.ts` 的 `shortLabel` / `mobilePin` / `APP_CONFIG.mobileNav` 中配置。
 - **主题按钮菜单收起过快**：`ThemeToggle` 通过 `hovered || focused` 双状态控制，聚焦或点击切换后菜单保持常驻，直至焦点离开组件、点击外部或按下 `Escape`。
 
@@ -40,7 +45,8 @@
 ## 2. 项目结构与集中配置
 
 - `public/favicon.svg`：shadcn/ui 风格标签页图标，内置 `prefers-color-scheme: dark` 自适应。
-- `src/config.ts`：集中存放 `APP_CONFIG`、`API_ENDPOINTS`、`STORAGE_KEYS`、`DEMO_USER`、`DEFAULT_AUTH_WALLPAPERS`、`DEFAULT_SITE_SETTINGS`、`TEMPLATE_REPO_LINK`、`NAV_GROUPS` 与 `resolveRouteTitle`。
+- `src/config.ts`：集中存放 `APP_CONFIG`、`API_ENDPOINTS`、`STORAGE_KEYS`、`DEMO_USER`、`DEFAULT_AUTH_WALLPAPERS`、`DEFAULT_SITE_SETTINGS`、`OVERLAY_POSITION_OPTIONS`、`TEMPLATE_REPO_LINK`、`NAV_GROUPS` 与 `resolveRouteTitle`。
+- `src/i18n/`：`zh-CN.ts` / `en-US.ts` 双语字典与 `I18nProvider` / `useI18n()` 上下文。
 - `src/components/ui/`：基础原语（`radix-nova`、`lucide`），不要随意覆盖已定制的 `sidebar.tsx` 与 `sheet.tsx`；新增组件优先使用 `pnpm dlx shadcn@latest add <component>`。
 - `src/components/layout/`：应用外壳、侧边栏、顶栏、顶部加载条、用户菜单、认证舞台、壁纸背景与任务进度卡片。
 - `src/components/common/`：跨页面通用组合组件（`PageHeader`、`StatCard`、`HighlightedCodeBlock`、`MarkdownView`、`SchemaFormRenderer`、`DetailSections`）。
@@ -51,7 +57,7 @@
 ## 3. 页面设计与组件规范
 
 ### 3.1 页面骨架与数据展示
-- 标准页面外层统一使用 `flex flex-col gap-6`，顶部使用 `PageHeader`（标题 + 说明 + 右侧操作区）。
+- 标准页面外层统一使用 `flex flex-col gap-6`，顶部使用 `PageHeader`（仅主标题 + 右侧操作区，不放副标题）。
 - 列表/管理页推荐组合：顶部 `CardHeader` 筛选工具栏 → 响应式 `overflow-x-auto` `Table` → 右侧 `Sheet` 详情/编辑抽屉 → `AlertDialog` 删除确认 → `Empty` 空状态。
 - KPI、金额、计数、时间戳、延迟与版本号统一添加 `tabular-nums`。
 - 通知统一使用 `sonner`（`toast()`）；加载占位使用 `Skeleton` / `Spinner`；提示框使用 `Alert`；分隔线使用 `Separator`；状态标识使用 `Badge`。

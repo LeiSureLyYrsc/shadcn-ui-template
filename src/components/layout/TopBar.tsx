@@ -27,17 +27,20 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { LanguageToggle } from '@/components/language-toggle'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { NAV_GROUPS, resolveRouteTitle } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
 import { useTaskProgress } from '@/context/task-progress'
+import { useI18n } from '@/i18n'
 import { useTransitionNavigate } from '@/lib/view-transition'
 
 export function TopBar() {
   const { user } = useAuth()
   const { settings, workspaces } = useAppSettings()
   const { startDemoTask } = useTaskProgress()
+  const { t } = useI18n()
   const location = useLocation()
   const transitionNavigate = useTransitionNavigate()
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -54,7 +57,7 @@ export function TopBar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const title = resolveRouteTitle(location.pathname, location.search, workspaces)
+  const title = resolveRouteTitle(location.pathname, location.search, workspaces, t)
 
   const go = (path: string) => {
     setCmdOpen(false)
@@ -79,11 +82,11 @@ export function TopBar() {
         </Breadcrumb>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <Button
           variant="ghost"
           size="icon"
-          aria-label="快速跳转"
+          aria-label={t('topbar.quickJump')}
           onClick={() => setCmdOpen(true)}
           className="sm:hidden"
         >
@@ -96,48 +99,46 @@ export function TopBar() {
           className="hidden gap-2 sm:flex"
         >
           <SearchIcon data-icon="inline-start" />
-          <span className="text-muted-foreground">快速跳转</span>
+          <span className="text-muted-foreground">{t('topbar.quickJump')}</span>
           <Badge variant="secondary" className="font-mono text-xs">
             ⌘K
           </Badge>
         </Button>
-        {settings.statusBadgeText && (
-          <Badge variant="outline" className="hidden gap-1.5 sm:flex">
-            <span className="app-status-pulse size-1.5 rounded-full bg-success" />
-            <span>{settings.statusBadgeText}</span>
-          </Badge>
-        )}
+        <LanguageToggle />
         <ThemeToggle />
       </div>
 
       <Sheet open={cmdOpen} onOpenChange={setCmdOpen}>
         <SheetContent size="md" className="flex flex-col p-0">
           <SheetHeader className="border-b px-4 py-3">
-            <SheetTitle>快速跳转</SheetTitle>
-            <SheetDescription>搜索页面、项目空间或快捷操作</SheetDescription>
+            <SheetTitle>{t('topbar.quickJump')}</SheetTitle>
+            <SheetDescription>{t('topbar.quickJumpDesc')}</SheetDescription>
           </SheetHeader>
           <Command className="min-h-0 flex-1 rounded-none!">
-            <CommandInput placeholder="输入关键字搜索..." />
+            <CommandInput placeholder={t('topbar.searchPlaceholder')} />
             <CommandList className="max-h-none flex-1">
-              <CommandEmpty>未找到匹配项</CommandEmpty>
+              <CommandEmpty>{t('topbar.noResults')}</CommandEmpty>
               {NAV_GROUPS.filter((group) => !group.adminOnly || isAdmin).map((group) => (
-                <CommandGroup key={group.id} heading={group.label}>
+                <CommandGroup key={group.id} heading={t(group.labelKey)}>
                   {group.items
                     .filter((item) => !item.adminOnly || isAdmin)
-                    .map((item) => (
-                      <CommandItem
-                        key={item.to}
-                        value={[item.label, item.description ?? '', ...(item.keywords ?? [])].join(' ')}
-                        onSelect={() => go(item.to)}
-                      >
-                        <item.icon />
-                        <span>{item.label}</span>
-                      </CommandItem>
-                    ))}
+                    .map((item) => {
+                      const label = t(item.labelKey)
+                      return (
+                        <CommandItem
+                          key={item.to}
+                          value={[label, ...(item.keywords ?? [])].join(' ')}
+                          onSelect={() => go(item.to)}
+                        >
+                          <item.icon />
+                          <span>{label}</span>
+                        </CommandItem>
+                      )
+                    })}
                 </CommandGroup>
               ))}
               {workspaces.length > 0 && (
-                <CommandGroup heading="项目空间">
+                <CommandGroup heading={t('sidebar.workspaces')}>
                   {workspaces.map((ws) => (
                     <CommandItem
                       key={ws.id}
@@ -149,17 +150,21 @@ export function TopBar() {
                   ))}
                 </CommandGroup>
               )}
-              <CommandGroup heading="快捷操作">
+              <CommandGroup heading={t('topbar.quickActions')}>
                 <CommandItem
                   onSelect={() => {
                     setCmdOpen(false)
-                    startDemoTask('演示后台任务进度', 5)
+                    startDemoTask(t('topbar.demoTaskTitle'), 5)
                   }}
                 >
-                  运行示例后台任务
+                  {t('topbar.runDemoTask')}
                 </CommandItem>
-                <CommandItem onSelect={() => go('/login')}>预览登录页</CommandItem>
-                <CommandItem onSelect={() => go('/setup')}>预览初始化页</CommandItem>
+                <CommandItem onSelect={() => go('/login')}>
+                  {t('topbar.previewLogin')}
+                </CommandItem>
+                <CommandItem onSelect={() => go('/setup')}>
+                  {t('topbar.previewSetup')}
+                </CommandItem>
               </CommandGroup>
             </CommandList>
           </Command>

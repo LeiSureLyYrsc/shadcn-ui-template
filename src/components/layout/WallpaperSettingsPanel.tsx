@@ -34,6 +34,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { WallpaperBackdrop } from '@/components/layout/WallpaperBackdrop'
 import { DEFAULT_AUTH_WALLPAPERS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
+import { useI18n, type TranslateFn } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { AuthWallpapersConfig, WallpaperItem } from '@/types'
 
@@ -46,19 +47,19 @@ interface WallpaperSettingsPanelProps {
   onReset?: () => Promise<AuthWallpapersConfig | void> | AuthWallpapersConfig | void
 }
 
-function sourceBadgeLabel(item: WallpaperItem): string {
-  if (item.builtin || item.source === 'builtin') return '默认'
+function sourceBadgeLabel(item: WallpaperItem, t: TranslateFn): string {
+  if (item.builtin || item.source === 'builtin') return t('wp.sourceBuiltin')
   if (item.source === 'upload' || item.url.startsWith('data:') || item.url.startsWith('blob:')) {
-    return '本地上传'
+    return t('wp.sourceUpload')
   }
-  return '外链'
+  return t('wp.sourceUrl')
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function readFileAsDataUrl(file: File, errMsg: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result || ''))
-    reader.onerror = () => reject(new Error('读取图片失败'))
+    reader.onerror = () => reject(new Error(errMsg))
     reader.readAsDataURL(file)
   })
 }
@@ -72,6 +73,7 @@ export function WallpaperSettingsPanel({
   onReset,
 }: WallpaperSettingsPanelProps) {
   const { settings, updateWallpapers, resetWallpapers } = useAppSettings()
+  const { t } = useI18n()
   const [config, setConfig] = useState<AuthWallpapersConfig>(settings.authWallpapers)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -92,7 +94,7 @@ export function WallpaperSettingsPanel({
     if (!files || files.length === 0) return
     const remaining = Math.max(0, 20 - config.items.length)
     if (remaining === 0) {
-      toast.error('最多支持配置 20 张轮换壁纸')
+      toast.error(t('wp.maxError'))
       return
     }
     setUploading(true)
@@ -106,14 +108,14 @@ export function WallpaperSettingsPanel({
         }
         let url = ''
         if (file.size <= 1_500_000) {
-          url = await readFileAsDataUrl(file)
+          url = await readFileAsDataUrl(file, t('wp.readFailed'))
         } else {
           url = URL.createObjectURL(file)
         }
         added.push({
           id: `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
           url,
-          label: file.name.replace(/\.[^.]+$/, '') || '本地图片',
+          label: file.name.replace(/\.[^.]+$/, '') || t('wp.localImage'),
           builtin: false,
           source: 'upload',
         })
@@ -121,9 +123,9 @@ export function WallpaperSettingsPanel({
       const nextItems = [...config.items, ...added]
       setConfig((prev) => ({ ...prev, items: nextItems }))
       setPreviewIndex(nextItems.length - 1)
-      toast.success(`已添加 ${added.length} 张壁纸，点击保存后生效`)
+      toast.success(t('wp.addedToast', { count: added.length }))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '壁纸添加失败')
+      toast.error(err instanceof Error ? err.message : t('wp.addFailed'))
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -134,17 +136,17 @@ export function WallpaperSettingsPanel({
     e.preventDefault()
     const url = newUrl.trim()
     if (!url || (!url.startsWith('/') && !url.startsWith('http://') && !url.startsWith('https://'))) {
-      toast.error('请输入以 http://、https:// 或 / 开头的图片地址')
+      toast.error(t('wp.invalidUrl'))
       return
     }
     if (config.items.length >= 20) {
-      toast.error('最多支持配置 20 张轮换壁纸')
+      toast.error(t('wp.maxError'))
       return
     }
     const item: WallpaperItem = {
       id: `url-${Date.now().toString(36)}`,
       url,
-      label: newLabel.trim() || `自定义壁纸 ${config.items.length + 1}`,
+      label: newLabel.trim() || t('wp.customName', { index: config.items.length + 1 }),
       builtin: false,
       source: 'url',
     }
@@ -167,7 +169,7 @@ export function WallpaperSettingsPanel({
 
   const removeItem = (index: number) => {
     if (config.items.length <= 1) {
-      toast.error('至少需要保留 1 张壁纸')
+      toast.error(t('wp.keepOne'))
       return
     }
     const next = config.items.filter((_, idx) => idx !== index)
@@ -182,9 +184,9 @@ export function WallpaperSettingsPanel({
         await onSave(config)
       }
       updateWallpapers(config)
-      toast.success('登录壁纸配置已保存')
+      toast.success(t('wp.saved'))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存失败')
+      toast.error(err instanceof Error ? err.message : t('wp.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -203,9 +205,9 @@ export function WallpaperSettingsPanel({
         resetWallpapers()
       }
       setPreviewIndex(0)
-      toast.success('已恢复默认壁纸')
+      toast.success(t('wp.restored'))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '重置失败')
+      toast.error(err instanceof Error ? err.message : t('wp.resetFailed'))
     } finally {
       setSaving(false)
     }
@@ -230,10 +232,10 @@ export function WallpaperSettingsPanel({
               value={previewMode}
               onValueChange={(v) => v && setPreviewMode(v as 'ltr' | 'radial')}
             >
-              <ToggleGroupItem value="ltr">桌面左→右</ToggleGroupItem>
-              <ToggleGroupItem value="radial">手机外→里</ToggleGroupItem>
+              <ToggleGroupItem value="ltr">{t('wp.previewLtr')}</ToggleGroupItem>
+              <ToggleGroupItem value="radial">{t('wp.previewRadial')}</ToggleGroupItem>
             </ToggleGroup>
-            <span className="tabular-nums">高斯模糊 {config.blurStrength}px</span>
+            <span className="tabular-nums">{t('wp.blurLabel', { px: config.blurStrength })}</span>
           </div>
           <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
             <WallpaperBackdrop
@@ -251,7 +253,7 @@ export function WallpaperSettingsPanel({
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium tabular-nums">
-              壁纸列表 ({config.items.length}/20)
+              {t('wp.listCount', { count: config.items.length })}
             </span>
             <div className="flex items-center gap-2">
               <input
@@ -274,7 +276,7 @@ export function WallpaperSettingsPanel({
                 ) : (
                   <UploadIcon data-icon="inline-start" />
                 )}
-                上传图片
+                {t('wp.uploadBtn')}
               </Button>
             </div>
           </div>
@@ -285,7 +287,7 @@ export function WallpaperSettingsPanel({
           >
             <FieldGroup className="gap-2">
               <Field>
-                <FieldLabel htmlFor="wp-url">添加网络或本地路径壁纸</FieldLabel>
+                <FieldLabel htmlFor="wp-url">{t('wp.addUrlLabel')}</FieldLabel>
                 <Input
                   id="wp-url"
                   placeholder="https://example.com/wallpaper.jpg"
@@ -295,14 +297,14 @@ export function WallpaperSettingsPanel({
               </Field>
               <div className="flex items-center gap-2">
                 <Input
-                  aria-label="壁纸名称（可选）"
-                  placeholder="备注名称（可选）"
+                  aria-label={t('wp.nameAria')}
+                  placeholder={t('wp.namePlaceholder')}
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                 />
                 <Button type="submit" variant="secondary" size="sm" className="shrink-0">
                   <PlusIcon data-icon="inline-start" />
-                  添加
+                  {t('common.add')}
                 </Button>
               </div>
             </FieldGroup>
@@ -329,11 +331,11 @@ export function WallpaperSettingsPanel({
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-sm font-medium">{item.label}</span>
                       <Badge variant="outline" className="shrink-0 text-[10px]">
-                        {sourceBadgeLabel(item)}
+                        {sourceBadgeLabel(item, t)}
                       </Badge>
                     </div>
                     <span className="truncate font-mono text-xs text-muted-foreground">
-                      {item.url.startsWith('data:') ? 'data:image/* (已内嵌)' : item.url}
+                      {item.url.startsWith('data:') ? t('wp.embeddedData') : item.url}
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-0.5">
@@ -341,7 +343,7 @@ export function WallpaperSettingsPanel({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label="预览此壁纸"
+                      aria-label={t('wp.previewItem')}
                       onClick={() => setPreviewIndex(idx)}
                     >
                       <EyeIcon />
@@ -350,7 +352,7 @@ export function WallpaperSettingsPanel({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label="上移"
+                      aria-label={t('wp.moveUp')}
                       disabled={idx === 0}
                       onClick={() => moveItem(idx, -1)}
                     >
@@ -360,7 +362,7 @@ export function WallpaperSettingsPanel({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label="下移"
+                      aria-label={t('wp.moveDown')}
                       disabled={idx === config.items.length - 1}
                       onClick={() => moveItem(idx, 1)}
                     >
@@ -370,7 +372,7 @@ export function WallpaperSettingsPanel({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label="删除壁纸"
+                      aria-label={t('wp.removeItem')}
                       disabled={config.items.length <= 1}
                       onClick={() => removeItem(idx)}
                     >
@@ -392,8 +394,8 @@ export function WallpaperSettingsPanel({
             className="items-center justify-between rounded-lg border p-3"
           >
             <div>
-              <FieldLabel htmlFor="wp-rotation">多图自动轮换</FieldLabel>
-              <FieldDescription>存在多张壁纸时按间隔平滑淡入淡出切换。</FieldDescription>
+              <FieldLabel htmlFor="wp-rotation">{t('wp.rotation')}</FieldLabel>
+              <FieldDescription>{t('wp.rotationDesc')}</FieldDescription>
             </div>
             <Switch
               id="wp-rotation"
@@ -406,7 +408,7 @@ export function WallpaperSettingsPanel({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field>
-              <FieldLabel htmlFor="wp-interval">轮换间隔（秒）</FieldLabel>
+              <FieldLabel htmlFor="wp-interval">{t('wp.interval')}</FieldLabel>
               <Input
                 id="wp-interval"
                 type="number"
@@ -422,7 +424,7 @@ export function WallpaperSettingsPanel({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="wp-order">轮换顺序</FieldLabel>
+              <FieldLabel htmlFor="wp-order">{t('wp.order')}</FieldLabel>
               <Combobox
                 id="wp-order"
                 searchable={false}
@@ -434,8 +436,8 @@ export function WallpaperSettingsPanel({
                   }))
                 }
                 options={[
-                  { value: 'sequential', label: '顺序轮换' },
-                  { value: 'random', label: '随机轮换' },
+                  { value: 'sequential', label: t('wp.orderSequential') },
+                  { value: 'random', label: t('wp.orderRandom') },
                 ]}
               />
             </Field>
@@ -443,7 +445,7 @@ export function WallpaperSettingsPanel({
 
           <Field>
             <div className="flex items-center justify-between">
-              <FieldLabel htmlFor="wp-blur">渐模糊强度</FieldLabel>
+              <FieldLabel htmlFor="wp-blur">{t('wp.blurStrength')}</FieldLabel>
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
                 {config.blurStrength} px
               </span>
@@ -458,7 +460,7 @@ export function WallpaperSettingsPanel({
                 setConfig((prev) => ({ ...prev, blurStrength: vals[0] ?? 24 }))
               }
             />
-            <FieldDescription>设为 0 关闭高斯模糊，仅展示原始清晰壁纸。</FieldDescription>
+            <FieldDescription>{t('wp.blurDesc')}</FieldDescription>
           </Field>
         </FieldGroup>
       </div>
@@ -471,17 +473,17 @@ export function WallpaperSettingsPanel({
           onClick={() => void handleReset()}
         >
           <RotateCcwIcon data-icon="inline-start" />
-          恢复默认
+          {t('wp.restoreDefault')}
         </Button>
         <div className="flex items-center gap-2">
           {!embedded && (
             <Button type="button" variant="ghost" onClick={() => onOpenChange?.(false)}>
-              关闭
+              {t('common.close')}
             </Button>
           )}
           <Button type="button" disabled={saving} onClick={() => void handleSave()}>
             {saving && <Spinner data-icon="inline-start" />}
-            保存配置
+            {t('wp.saveConfig')}
           </Button>
         </div>
       </div>
@@ -492,10 +494,8 @@ export function WallpaperSettingsPanel({
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-base font-medium">登录与初始化壁纸</h2>
-          <p className="text-sm text-muted-foreground">
-            自定义登录页和初始化页壁纸、多图轮换策略与渐模糊强度。
-          </p>
+          <h2 className="text-base font-medium">{t('wp.title')}</h2>
+          <p className="text-sm text-muted-foreground">{t('wp.desc')}</p>
         </div>
         {body}
       </div>
@@ -506,10 +506,8 @@ export function WallpaperSettingsPanel({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex flex-col">
         <SheetHeader>
-          <SheetTitle>登录与初始化壁纸</SheetTitle>
-          <SheetDescription>
-            自定义登录页和初始化页壁纸、多图轮换策略与渐模糊强度。
-          </SheetDescription>
+          <SheetTitle>{t('wp.title')}</SheetTitle>
+          <SheetDescription>{t('wp.desc')}</SheetDescription>
         </SheetHeader>
         {body}
       </SheetContent>

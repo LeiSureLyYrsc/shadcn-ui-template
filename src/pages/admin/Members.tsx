@@ -50,16 +50,18 @@ import {
 } from '@/components/ui/table'
 import { PageHeader } from '@/components/common/PageHeader'
 import { INITIAL_MEMBERS } from '@/data/mock-data'
+import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
 import type { MemberItem, UserRole } from '@/types'
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  root: 'Root',
-  admin: '管理员',
-  user: '成员',
+const ROLE_KEYS: Record<UserRole, 'role.root' | 'role.admin' | 'role.user'> = {
+  root: 'role.root',
+  admin: 'role.admin',
+  user: 'role.user',
 }
 
 export function MembersPage() {
+  const { locale, t } = useI18n()
   const [members, setMembers] = useState<MemberItem[]>(INITIAL_MEMBERS)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
@@ -127,7 +129,7 @@ export function MembersPage() {
             : m,
         ),
       )
-      toast.success(`已更新成员「${editing.username}」`)
+      toast.success(t('members.updatedToast', { name: editing.username }))
     } else {
       const created: MemberItem = {
         id: `mem-${Date.now().toString(36)}`,
@@ -135,12 +137,12 @@ export function MembersPage() {
         email: form.email.trim() || null,
         role: form.role,
         status: 'active',
-        team: form.team.trim() || '默认团队',
+        team: form.team.trim() || t('common.defaultTeam'),
         lastActiveAt: null,
         createdAt: new Date().toISOString(),
       }
       setMembers((prev) => [created, ...prev])
-      toast.success(`已添加成员「${created.username}」`)
+      toast.success(t('members.createdToast', { name: created.username }))
     }
     setSheetOpen(false)
   }
@@ -151,32 +153,38 @@ export function MembersPage() {
     setMembers((prev) =>
       prev.map((m) => (m.id === member.id ? { ...m, status: nextStatus } : m)),
     )
-    toast.success(`成员「${member.username}」已${nextStatus === 'active' ? '启用' : '停用'}`)
+    toast.success(
+      t('members.toggledToast', {
+        name: member.username,
+        state: nextStatus === 'active' ? t('common.enabled') : t('common.disabled'),
+      }),
+    )
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="成员管理"
-        description="管理员专属示例页：管理团队成员角色、启停状态与基础信息"
+        title={t('nav.members')}
         actions={
           <Button onClick={openCreate}>
             <PlusIcon data-icon="inline-start" />
-            添加成员
+            {t('members.addMember')}
           </Button>
         }
       />
 
       <Card>
         <CardHeader className="flex flex-col gap-3">
-          <CardTitle className="text-base tabular-nums">成员列表 ({filtered.length})</CardTitle>
+          <CardTitle className="text-base tabular-nums">
+            {t('members.listTitle', { count: filtered.length })}
+          </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <InputGroup className="w-full sm:w-64">
               <InputGroupAddon align="inline-start">
                 <SearchIcon />
               </InputGroupAddon>
               <InputGroupInput
-                placeholder="搜索用户名、邮箱或团队..."
+                placeholder={t('members.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -187,10 +195,10 @@ export function MembersPage() {
               onValueChange={setRoleFilter}
               className="w-36"
               options={[
-                { value: 'all', label: '全部角色' },
-                { value: 'root', label: 'Root' },
-                { value: 'admin', label: '管理员' },
-                { value: 'user', label: '成员' },
+                { value: 'all', label: t('members.allRoles') },
+                { value: 'root', label: t('role.root') },
+                { value: 'admin', label: t('role.admin') },
+                { value: 'user', label: t('role.user') },
               ]}
             />
             <Combobox
@@ -199,9 +207,9 @@ export function MembersPage() {
               onValueChange={setStatusFilter}
               className="w-36"
               options={[
-                { value: 'all', label: '全部状态' },
-                { value: 'active', label: '正常' },
-                { value: 'disabled', label: '已停用' },
+                { value: 'all', label: t('members.allStatuses') },
+                { value: 'active', label: t('status.memberActive') },
+                { value: 'disabled', label: t('status.memberDisabled') },
               ]}
             />
           </div>
@@ -210,13 +218,13 @@ export function MembersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>成员</TableHead>
-                <TableHead>角色</TableHead>
-                <TableHead>团队</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>启用</TableHead>
-                <TableHead>最近活跃</TableHead>
-                <TableHead className="text-right">操作</TableHead>
+                <TableHead>{t('members.colMember')}</TableHead>
+                <TableHead>{t('members.colRole')}</TableHead>
+                <TableHead>{t('members.colTeam')}</TableHead>
+                <TableHead>{t('common.status')}</TableHead>
+                <TableHead>{t('common.enabled')}</TableHead>
+                <TableHead>{t('members.colLastActive')}</TableHead>
+                <TableHead className="text-right">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -232,20 +240,22 @@ export function MembersPage() {
                       <div className="flex min-w-0 flex-col">
                         <span className="truncate font-medium">{m.username}</span>
                         <span className="truncate text-xs text-muted-foreground">
-                          {m.email || '未绑定邮箱'}
+                          {m.email || t('user.noEmail')}
                         </span>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant={m.role === 'user' ? 'outline' : 'secondary'}>
-                      {ROLE_LABELS[m.role]}
+                      {t(ROLE_KEYS[m.role])}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-sm">{m.team}</TableCell>
                   <TableCell>
                     <Badge variant={m.status === 'active' ? 'success' : 'outline'}>
-                      {m.status === 'active' ? '正常' : '已停用'}
+                      {m.status === 'active'
+                        ? t('status.memberActive')
+                        : t('status.memberDisabled')}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -253,18 +263,18 @@ export function MembersPage() {
                       checked={m.status === 'active'}
                       disabled={m.role === 'root'}
                       onCheckedChange={() => toggleStatus(m)}
-                      aria-label={`切换 ${m.username} 状态`}
+                      aria-label={t('members.toggleAria', { name: m.username })}
                     />
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground tabular-nums">
-                    {formatDateTime(m.lastActiveAt)}
+                    {formatDateTime(m.lastActiveAt, locale)}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="编辑成员"
+                        aria-label={t('members.editAria')}
                         onClick={() => openEdit(m)}
                       >
                         <PencilIcon />
@@ -272,7 +282,7 @@ export function MembersPage() {
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label="删除成员"
+                        aria-label={t('members.deleteAria')}
                         disabled={m.role === 'root'}
                         onClick={() => setDeleteTarget(m)}
                       >
@@ -290,14 +300,18 @@ export function MembersPage() {
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent size="md" className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>{editing ? `编辑成员 · ${editing.username}` : '添加新成员'}</SheetTitle>
-            <SheetDescription>配置账号角色、所属团队与初始密码。</SheetDescription>
+            <SheetTitle>
+              {editing
+                ? t('members.editTitle', { name: editing.username })
+                : t('members.createTitle')}
+            </SheetTitle>
+            <SheetDescription>{t('members.sheetDesc')}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="mem-user">用户名</FieldLabel>
+                  <FieldLabel htmlFor="mem-user">{t('auth.username')}</FieldLabel>
                   <Input
                     id="mem-user"
                     value={form.username}
@@ -309,7 +323,7 @@ export function MembersPage() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="mem-email">邮箱</FieldLabel>
+                  <FieldLabel htmlFor="mem-email">{t('members.fieldEmail')}</FieldLabel>
                   <Input
                     id="mem-email"
                     type="email"
@@ -321,7 +335,7 @@ export function MembersPage() {
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="mem-role">角色</FieldLabel>
+                    <FieldLabel htmlFor="mem-role">{t('members.fieldRole')}</FieldLabel>
                     <Combobox
                       id="mem-role"
                       searchable={false}
@@ -329,13 +343,13 @@ export function MembersPage() {
                       disabled={editing?.role === 'root'}
                       onValueChange={(v) => setForm((p) => ({ ...p, role: v as UserRole }))}
                       options={[
-                        { value: 'user', label: '成员' },
-                        { value: 'admin', label: '管理员' },
+                        { value: 'user', label: t('role.user') },
+                        { value: 'admin', label: t('role.admin') },
                       ]}
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="mem-team">团队</FieldLabel>
+                    <FieldLabel htmlFor="mem-team">{t('members.fieldTeam')}</FieldLabel>
                     <Input
                       id="mem-team"
                       value={form.team}
@@ -345,20 +359,20 @@ export function MembersPage() {
                 </div>
                 {!editing && (
                   <Field>
-                    <FieldLabel htmlFor="mem-pwd">初始密码</FieldLabel>
+                    <FieldLabel htmlFor="mem-pwd">{t('members.fieldPassword')}</FieldLabel>
                     <InputGroup>
                       <InputGroupInput
                         id="mem-pwd"
                         type={showPwd ? 'text' : 'password'}
                         value={form.password}
                         onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
-                        placeholder="至少 6 位"
+                        placeholder={t('auth.passwordMinPlaceholder')}
                         minLength={6}
                         required
                       />
                       <InputGroupAddon align="inline-end">
                         <InputGroupButton
-                          aria-label={showPwd ? '隐藏密码' : '显示密码'}
+                          aria-label={showPwd ? t('pwd.hide') : t('pwd.show')}
                           onClick={() => setShowPwd((prev) => !prev)}
                         >
                           {showPwd ? <EyeOffIcon /> : <EyeIcon />}
@@ -371,9 +385,9 @@ export function MembersPage() {
             </div>
             <SheetFooter className="flex-row justify-end gap-2 border-t pt-3">
               <Button type="button" variant="outline" onClick={() => setSheetOpen(false)}>
-                取消
+                {t('common.cancel')}
               </Button>
-              <Button type="submit">保存</Button>
+              <Button type="submit">{t('common.save')}</Button>
             </SheetFooter>
           </form>
         </SheetContent>
@@ -385,20 +399,22 @@ export function MembersPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除成员「{deleteTarget?.username}」？</AlertDialogTitle>
-            <AlertDialogDescription>此操作仅更新当前演示数据。</AlertDialogDescription>
+            <AlertDialogTitle>
+              {t('members.deleteTitle', { name: deleteTarget?.username ?? '' })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t('members.deleteDesc')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (!deleteTarget) return
                 setMembers((prev) => prev.filter((m) => m.id !== deleteTarget.id))
-                toast.success(`已删除成员「${deleteTarget.username}」`)
+                toast.success(t('members.deletedToast', { name: deleteTarget.username }))
                 setDeleteTarget(null)
               }}
             >
-              确认删除
+              {t('common.confirmDelete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

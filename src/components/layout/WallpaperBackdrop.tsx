@@ -7,14 +7,15 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DEFAULT_WALLPAPER_ITEM } from '@/config'
+import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import type { AuthWallpapersConfig } from '@/types'
 
 const LTR_BLUR_LAYERS = [
-  { factor: 0.18, mask: 'linear-gradient(to right, transparent 10%, black 38%)' },
-  { factor: 0.42, mask: 'linear-gradient(to right, transparent 28%, black 58%)' },
-  { factor: 0.72, mask: 'linear-gradient(to right, transparent 46%, black 76%)' },
-  { factor: 1.0, mask: 'linear-gradient(to right, transparent 62%, black 92%)' },
+  { factor: 0.16, mask: 'linear-gradient(to right, transparent 6%, black 34%)' },
+  { factor: 0.4, mask: 'linear-gradient(to right, transparent 22%, black 52%)' },
+  { factor: 0.7, mask: 'linear-gradient(to right, transparent 40%, black 72%)' },
+  { factor: 1.0, mask: 'linear-gradient(to right, transparent 58%, black 90%)' },
 ] as const
 
 const RADIAL_BLUR_LAYERS = [
@@ -75,6 +76,7 @@ export function WallpaperBackdrop({
   blurMode = 'responsive',
   className,
 }: WallpaperBackdropProps) {
+  const { t } = useI18n()
   const items = useMemo(
     () => (config?.items && config.items.length > 0 ? config.items : [DEFAULT_WALLPAPER_ITEM]),
     [config?.items],
@@ -148,7 +150,7 @@ export function WallpaperBackdrop({
             {/* Sharp base wallpaper */}
             <img
               src={src}
-              alt={item.label || '认证页壁纸'}
+              alt={item.label || t('wp.alt')}
               draggable={false}
               fetchPriority={isActive ? 'high' : 'low'}
               decoding="async"
@@ -185,7 +187,7 @@ export function WallpaperBackdrop({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="上一张壁纸"
+            aria-label={t('wp.prev')}
             onClick={goPrev}
           >
             <ChevronLeftIcon />
@@ -194,7 +196,7 @@ export function WallpaperBackdrop({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={paused ? '继续轮换壁纸' : '暂停轮换壁纸'}
+            aria-label={paused ? t('wp.play') : t('wp.pause')}
             onClick={() => setPaused((prev) => !prev)}
           >
             {paused ? <PlayIcon /> : <PauseIcon />}
@@ -203,7 +205,7 @@ export function WallpaperBackdrop({
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label="下一张壁纸"
+            aria-label={t('wp.next')}
             onClick={goNext}
           >
             <ChevronRightIcon />

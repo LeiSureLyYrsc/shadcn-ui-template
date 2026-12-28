@@ -36,6 +36,7 @@ import { SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
 import { NAV_GROUPS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
+import { useI18n } from '@/i18n'
 import { useTransitionNavigate } from '@/lib/view-transition'
 
 export function AppSidebar() {
@@ -43,6 +44,7 @@ export function AppSidebar() {
   const location = useLocation()
   const { user } = useAuth()
   const { settings, workspaces, addWorkspace } = useAppSettings()
+  const { t } = useI18n()
   const transitionNavigate = useTransitionNavigate()
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', isDefault: false })
@@ -79,7 +81,7 @@ export function AppSidebar() {
       description: form.description,
       isDefault: form.isDefault,
     })
-    toast.success(`已创建项目空间「${created.name}」`)
+    toast.success(t('sidebar.wsCreated', { name: created.name }))
     setCreateOpen(false)
     setForm({ name: '', description: '', isDefault: false })
     transitionNavigate(`/records?workspace=${created.id}`)
@@ -99,12 +101,9 @@ export function AppSidebar() {
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Layers3Icon />
                 </div>
-                <div className="grid flex-1 text-left text-sm leading-tight transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0">
-                  <span className="truncate font-semibold">{settings.siteName}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {settings.siteSubtitle}
-                  </span>
-                </div>
+                <span className="truncate text-sm font-semibold transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0">
+                  {settings.siteName}
+                </span>
               </NavLink>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -114,12 +113,13 @@ export function AppSidebar() {
       <SidebarContent>
         {NAV_GROUPS.filter((group) => !group.adminOnly || isAdmin).map((group) => (
           <SidebarGroup key={group.id}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupLabel>{t(group.labelKey)}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items
                   .filter((item) => !item.adminOnly || isAdmin)
                   .map((item) => {
+                    const label = t(item.labelKey)
                     const active = item.end
                       ? location.pathname === item.to
                       : location.pathname === item.to ||
@@ -129,7 +129,7 @@ export function AppSidebar() {
                         <SidebarMenuButton
                           asChild
                           isActive={active && !(item.to === '/records' && currentWorkspaceId)}
-                          tooltip={item.label}
+                          tooltip={label}
                           className="transition-colors duration-150"
                         >
                           <NavLink
@@ -139,7 +139,7 @@ export function AppSidebar() {
                           >
                             <item.icon />
                             <span className="transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0">
-                              {item.label}
+                              {label}
                             </span>
                           </NavLink>
                         </SidebarMenuButton>
@@ -152,10 +152,10 @@ export function AppSidebar() {
         ))}
 
         <SidebarGroup>
-          <SidebarGroupLabel>项目空间</SidebarGroupLabel>
+          <SidebarGroupLabel>{t('sidebar.workspaces')}</SidebarGroupLabel>
           <SidebarGroupAction
-            title="新建项目空间"
-            aria-label="新建项目空间"
+            title={t('sidebar.createWorkspace')}
+            aria-label={t('sidebar.createWorkspace')}
             onClick={() => setCreateOpen(true)}
           >
             <PlusIcon />
@@ -202,31 +202,29 @@ export function AppSidebar() {
       <Sheet open={createOpen} onOpenChange={setCreateOpen}>
         <SheetContent size="md" className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>新建项目空间</SheetTitle>
-            <SheetDescription>
-              创建后会出现在侧边栏「项目空间」中，并自动跳转至对应视图。
-            </SheetDescription>
+            <SheetTitle>{t('sidebar.createWorkspace')}</SheetTitle>
+            <SheetDescription>{t('sidebar.createWorkspaceDesc')}</SheetDescription>
           </SheetHeader>
           <form onSubmit={handleCreateWorkspace} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="sb-ws-name">空间名称</FieldLabel>
+                  <FieldLabel htmlFor="sb-ws-name">{t('sidebar.wsName')}</FieldLabel>
                   <Input
                     id="sb-ws-name"
                     value={form.name}
                     onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="例如：增长实验 或 客户端"
+                    placeholder={t('sidebar.wsNamePlaceholder')}
                     required
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="sb-ws-desc">空间说明</FieldLabel>
+                  <FieldLabel htmlFor="sb-ws-desc">{t('sidebar.wsDesc')}</FieldLabel>
                   <Input
                     id="sb-ws-desc"
                     value={form.description}
                     onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                    placeholder="简述用途与归属团队"
+                    placeholder={t('sidebar.wsDescPlaceholder')}
                   />
                 </Field>
                 <Field
@@ -234,8 +232,8 @@ export function AppSidebar() {
                   className="items-center justify-between rounded-lg border p-3"
                 >
                   <div>
-                    <FieldLabel htmlFor="sb-ws-default">设为默认空间</FieldLabel>
-                    <FieldDescription>新建资源未指定空间时将归入默认空间。</FieldDescription>
+                    <FieldLabel htmlFor="sb-ws-default">{t('sidebar.wsDefault')}</FieldLabel>
+                    <FieldDescription>{t('sidebar.wsDefaultDesc')}</FieldDescription>
                   </div>
                   <Switch
                     id="sb-ws-default"
@@ -247,9 +245,9 @@ export function AppSidebar() {
             </div>
             <SheetFooter className="flex-row justify-end gap-2 border-t pt-3">
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                取消
+                {t('common.cancel')}
               </Button>
-              <Button type="submit">创建空间</Button>
+              <Button type="submit">{t('sidebar.wsSubmit')}</Button>
             </SheetFooter>
           </form>
         </SheetContent>

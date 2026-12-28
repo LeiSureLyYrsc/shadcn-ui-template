@@ -1,3 +1,5 @@
+export type Locale = 'zh-CN' | 'en-US'
+
 export type UserRole = 'root' | 'admin' | 'user'
 
 export interface UserProfile {
@@ -37,11 +39,9 @@ export type OverlayPosition =
 
 export interface SiteSettings {
   siteName: string
-  siteSubtitle: string
   allowRegistration: boolean
-  statusBadgeText: string
-  taskCardPosition: OverlayPosition
   toastPosition: OverlayPosition
+  locale: Locale
   authWallpapers: AuthWallpapersConfig
 }
 

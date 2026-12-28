@@ -43,18 +43,15 @@ import {
   DEMO_SCHEMA_SECTIONS,
   INITIAL_WEBHOOKS,
 } from '@/data/mock-data'
+import { SUPPORTED_LOCALES, useI18n } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
-import type { OverlayPosition, WebhookItem } from '@/types'
+import type { Locale, OverlayPosition, WebhookItem } from '@/types'
 
 export function SettingsPage() {
   const { settings, updateSettings } = useAppSettings()
+  const { locale, setLocale, t } = useI18n()
   const [siteName, setSiteName] = useState(settings.siteName)
-  const [siteSubtitle, setSiteSubtitle] = useState(settings.siteSubtitle)
-  const [statusBadgeText, setStatusBadgeText] = useState(settings.statusBadgeText)
   const [allowRegistration, setAllowRegistration] = useState(settings.allowRegistration)
-  const [taskCardPosition, setTaskCardPosition] = useState<OverlayPosition>(
-    settings.taskCardPosition,
-  )
   const [toastPosition, setToastPosition] = useState<OverlayPosition>(
     settings.toastPosition,
   )
@@ -73,13 +70,10 @@ export function SettingsPage() {
   const saveGeneral = () => {
     updateSettings({
       siteName: siteName.trim() || APP_CONFIG.name,
-      siteSubtitle: siteSubtitle.trim() || APP_CONFIG.subtitle,
-      statusBadgeText: statusBadgeText.trim(),
       allowRegistration,
-      taskCardPosition,
       toastPosition,
     })
-    toast.success('站点设置已保存并立即生效')
+    toast.success(t('settings.savedToast'))
   }
 
   const createHook = (e: React.FormEvent) => {
@@ -97,7 +91,7 @@ export function SettingsPage() {
     setWebhooks((prev) => [...prev, created])
     setHookOpen(false)
     setHookForm({ name: '', channel: 'feishu', url: '' })
-    toast.success('通知通道已添加')
+    toast.success(t('settings.addedHookToast'))
   }
 
   const runtimeInfo = {
@@ -106,34 +100,31 @@ export function SettingsPage() {
     tailwind: '4.x',
     shadcnStyle: 'radix-nova',
     baseColor: 'neutral (shadcn/ui) + semantic status tokens',
-    locale: APP_CONFIG.locale,
+    locale,
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="系统设置"
-        description="实时自定义站点名称、登录页渐模糊壁纸、通知通道与运行环境诊断"
-      />
+      <PageHeader title={t('nav.settings')} />
 
       <Tabs defaultValue="general" className="flex flex-col gap-4">
         <TabsList>
-          <TabsTrigger value="general">站点与常规</TabsTrigger>
-          <TabsTrigger value="wallpaper">登录壁纸</TabsTrigger>
-          <TabsTrigger value="alerts">通知与诊断</TabsTrigger>
+          <TabsTrigger value="general">{t('settings.tabGeneral')}</TabsTrigger>
+          <TabsTrigger value="wallpaper">{t('settings.tabWallpaper')}</TabsTrigger>
+          <TabsTrigger value="alerts">{t('settings.tabAlerts')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general" className="flex flex-col gap-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">品牌与入口策略</CardTitle>
-              <CardDescription>保存后实时更新侧边栏、顶栏面包屑与登录页。</CardDescription>
+              <CardTitle className="text-base">{t('settings.brandTitle')}</CardTitle>
+              <CardDescription>{t('settings.brandDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <FieldGroup>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field>
-                    <FieldLabel htmlFor="sys-name">站点名称</FieldLabel>
+                    <FieldLabel htmlFor="sys-name">{t('settings.siteName')}</FieldLabel>
                     <Input
                       id="sys-name"
                       value={siteName}
@@ -141,54 +132,42 @@ export function SettingsPage() {
                     />
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="sys-badge">顶栏状态徽标</FieldLabel>
-                    <Input
-                      id="sys-badge"
-                      value={statusBadgeText}
-                      onChange={(e) => setStatusBadgeText(e.target.value)}
-                      placeholder="留空则隐藏"
+                    <FieldLabel htmlFor="sys-locale">{t('lang.label')}</FieldLabel>
+                    <Combobox
+                      id="sys-locale"
+                      searchable={false}
+                      value={locale}
+                      onValueChange={(v) => setLocale(v as Locale)}
+                      options={SUPPORTED_LOCALES.map((item) => ({
+                        value: item.value,
+                        label: item.label,
+                      }))}
                     />
                   </Field>
                 </div>
+
                 <Field>
-                  <FieldLabel htmlFor="sys-subtitle">站点副标题</FieldLabel>
-                  <Input
-                    id="sys-subtitle"
-                    value={siteSubtitle}
-                    onChange={(e) => setSiteSubtitle(e.target.value)}
+                  <FieldLabel htmlFor="sys-toast-pos">{t('settings.toastPosLabel')}</FieldLabel>
+                  <Combobox
+                    id="sys-toast-pos"
+                    searchable={false}
+                    value={toastPosition}
+                    onValueChange={(v) => setToastPosition(v as OverlayPosition)}
+                    options={OVERLAY_POSITION_OPTIONS.map((opt) => ({
+                      value: opt.value,
+                      label: t(opt.labelKey),
+                    }))}
                   />
+                  <FieldDescription>{t('settings.toastPosDesc')}</FieldDescription>
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="sys-task-pos">进度卡片位置</FieldLabel>
-                    <Combobox
-                      id="sys-task-pos"
-                      searchable={false}
-                      value={taskCardPosition}
-                      onValueChange={(v) => setTaskCardPosition(v as OverlayPosition)}
-                      options={[...OVERLAY_POSITION_OPTIONS]}
-                    />
-                    <FieldDescription>限定在页面内容区域内显示，支持左/中/右 × 上/下。</FieldDescription>
-                  </Field>
-                  <Field>
-                    <FieldLabel htmlFor="sys-toast-pos">Toast 通知位置</FieldLabel>
-                    <Combobox
-                      id="sys-toast-pos"
-                      searchable={false}
-                      value={toastPosition}
-                      onValueChange={(v) => setToastPosition(v as OverlayPosition)}
-                      options={[...OVERLAY_POSITION_OPTIONS]}
-                    />
-                    <FieldDescription>Toast 覆盖层级始终高于进度卡片。</FieldDescription>
-                  </Field>
-                </div>
+
                 <Field
                   orientation="horizontal"
                   className="items-center justify-between rounded-lg border p-3"
                 >
                   <div>
-                    <FieldLabel htmlFor="sys-reg">开放新用户注册</FieldLabel>
-                    <FieldDescription>控制登录页是否显示「注册新用户」标签页。</FieldDescription>
+                    <FieldLabel htmlFor="sys-reg">{t('settings.allowReg')}</FieldLabel>
+                    <FieldDescription>{t('settings.allowRegDesc')}</FieldDescription>
                   </div>
                   <Switch
                     id="sys-reg"
@@ -199,14 +178,14 @@ export function SettingsPage() {
               </FieldGroup>
             </CardContent>
             <CardFooter className="border-t pt-4">
-              <Button onClick={saveGeneral}>保存设置</Button>
+              <Button onClick={saveGeneral}>{t('settings.saveBtn')}</Button>
             </CardFooter>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">扩展配置（SchemaFormRenderer）</CardTitle>
-              <CardDescription>可直接替换为你自己项目的 JSON 配置规范。</CardDescription>
+              <CardTitle className="text-base">{t('settings.extTitle')}</CardTitle>
+              <CardDescription>{t('settings.extDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <SchemaFormRenderer
@@ -218,8 +197,11 @@ export function SettingsPage() {
               />
             </CardContent>
             <CardFooter className="border-t pt-4">
-              <Button variant="outline" onClick={() => toast.success('扩展配置已保存（演示）')}>
-                保存扩展配置
+              <Button
+                variant="outline"
+                onClick={() => toast.success(t('settings.savedExtToast'))}
+              >
+                {t('settings.saveExtBtn')}
               </Button>
             </CardFooter>
           </Card>
@@ -228,10 +210,8 @@ export function SettingsPage() {
         <TabsContent value="wallpaper">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">登录壁纸</CardTitle>
-              <CardDescription>
-                配置登录页与初始化页壁纸，保存后可从左下角用户菜单点击「预览登录页」查看效果。
-              </CardDescription>
+              <CardTitle className="text-base">{t('settings.wallpaperCardTitle')}</CardTitle>
+              <CardDescription>{t('settings.wallpaperCardDesc')}</CardDescription>
             </CardHeader>
             <CardContent>
               <WallpaperSettingsPanel embedded />
@@ -241,25 +221,25 @@ export function SettingsPage() {
 
         <TabsContent value="alerts" className="flex flex-col gap-4">
           <Card>
-            <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">Webhook 通知通道</CardTitle>
-                <CardDescription>支持飞书、企业微信、Slack 与通用签名回调。</CardDescription>
+                <CardTitle className="text-base">{t('settings.webhookTitle')}</CardTitle>
+                <CardDescription>{t('settings.webhookDesc')}</CardDescription>
               </div>
               <Button size="sm" onClick={() => setHookOpen(true)}>
                 <PlusIcon data-icon="inline-start" />
-                新增通道
+                {t('settings.addHook')}
               </Button>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>名称</TableHead>
-                    <TableHead>通道</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>最近触发</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead>{t('settings.hookName')}</TableHead>
+                    <TableHead>{t('settings.colChannel')}</TableHead>
+                    <TableHead>{t('common.status')}</TableHead>
+                    <TableHead>{t('settings.colLastTriggered')}</TableHead>
+                    <TableHead className="text-right">{t('common.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -271,29 +251,31 @@ export function SettingsPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={w.enabled ? 'success' : 'outline'}>
-                          {w.enabled ? '启用' : '停用'}
+                          {w.enabled ? t('common.enabled') : t('common.disabled')}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground tabular-nums">
-                        {formatDateTime(w.lastTriggeredAt)}
+                        {formatDateTime(w.lastTriggeredAt, locale)}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => toast.success(`已向「${w.name}」发送测试通知（演示）`)}
+                            onClick={() =>
+                              toast.success(t('settings.testHookToast', { name: w.name }))
+                            }
                           >
                             <BellRingIcon data-icon="inline-start" />
-                            测试
+                            {t('common.test')}
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            aria-label="删除通道"
+                            aria-label={t('settings.removeHookAria')}
                             onClick={() => {
                               setWebhooks((prev) => prev.filter((item) => item.id !== w.id))
-                              toast.success('已移除通道')
+                              toast.success(t('settings.removedHookToast'))
                             }}
                           >
                             <Trash2Icon />
@@ -309,7 +291,7 @@ export function SettingsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">运行时诊断</CardTitle>
+              <CardTitle className="text-base">{t('settings.runtimeTitle')}</CardTitle>
             </CardHeader>
             <CardContent>
               <HighlightedCodeBlock
@@ -326,24 +308,24 @@ export function SettingsPage() {
       <Sheet open={hookOpen} onOpenChange={setHookOpen}>
         <SheetContent size="md" className="flex flex-col">
           <SheetHeader>
-            <SheetTitle>添加通知 Webhook</SheetTitle>
-            <SheetDescription>配置通道名称、类型与目标回调地址。</SheetDescription>
+            <SheetTitle>{t('settings.hookSheetTitle')}</SheetTitle>
+            <SheetDescription>{t('settings.hookSheetDesc')}</SheetDescription>
           </SheetHeader>
           <form onSubmit={createHook} className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
               <FieldGroup>
                 <Field>
-                  <FieldLabel htmlFor="hook-name">名称</FieldLabel>
+                  <FieldLabel htmlFor="hook-name">{t('settings.hookName')}</FieldLabel>
                   <Input
                     id="hook-name"
                     value={hookForm.name}
                     onChange={(e) => setHookForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="例如：运维告警群"
+                    placeholder={t('settings.hookNamePlaceholder')}
                     required
                   />
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="hook-channel">通道类型</FieldLabel>
+                  <FieldLabel htmlFor="hook-channel">{t('settings.hookChannel')}</FieldLabel>
                   <Combobox
                     id="hook-channel"
                     searchable={false}
@@ -352,10 +334,10 @@ export function SettingsPage() {
                       setHookForm((p) => ({ ...p, channel: v as WebhookItem['channel'] }))
                     }
                     options={[
-                      { value: 'feishu', label: '飞书机器人' },
-                      { value: 'wecom', label: '企业微信' },
-                      { value: 'slack', label: 'Slack Webhook' },
-                      { value: 'generic', label: '通用 Webhook (HMAC)' },
+                      { value: 'feishu', label: t('settings.channelFeishu') },
+                      { value: 'wecom', label: t('settings.channelWecom') },
+                      { value: 'slack', label: t('settings.channelSlack') },
+                      { value: 'generic', label: t('settings.channelGeneric') },
                     ]}
                   />
                 </Field>
@@ -373,9 +355,9 @@ export function SettingsPage() {
             </div>
             <SheetFooter className="flex-row justify-end gap-2 border-t pt-3">
               <Button type="button" variant="outline" onClick={() => setHookOpen(false)}>
-                取消
+                {t('common.cancel')}
               </Button>
-              <Button type="submit">保存</Button>
+              <Button type="submit">{t('common.save')}</Button>
             </SheetFooter>
           </form>
         </SheetContent>

@@ -1,14 +1,8 @@
 import { useState } from 'react'
-import { EyeIcon, EyeOffIcon, Layers3Icon, ShieldCheckIcon } from 'lucide-react'
+import { EyeIcon, EyeOffIcon, ShieldCheckIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -18,18 +12,18 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group'
 import { Progress } from '@/components/ui/progress'
-import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { AuthStage } from '@/components/layout/AuthStage'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
+import { useI18n } from '@/i18n'
 import { evaluatePasswordStrength } from '@/lib/password'
 import { useTransitionNavigate } from '@/lib/view-transition'
 
 export function SetupPage() {
   const { settings } = useAppSettings()
   const { isDemoMode, setupAdmin } = useAuth()
+  const { t } = useI18n()
   const transitionNavigate = useTransitionNavigate()
   const [username, setUsername] = useState('admin')
   const [email, setEmail] = useState('')
@@ -38,16 +32,17 @@ export function SetupPage() {
   const [busy, setBusy] = useState(false)
 
   const strength = evaluatePasswordStrength(password)
+  const strengthLabel = t(`pwd.${strength.level}`)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
     try {
       await setupAdmin({ username, email: email || null, password })
-      toast.success('管理员初始化完成')
+      toast.success(t('auth.setupSuccess'))
       transitionNavigate('/')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '初始化失败')
+      toast.error(err instanceof Error ? err.message : t('auth.setupFailed'))
     } finally {
       setBusy(false)
     }
@@ -55,120 +50,109 @@ export function SetupPage() {
 
   return (
     <AuthStage wallpapers={settings.authWallpapers}>
-      <Card className="overflow-hidden border-border/70 bg-card/88 shadow-2xl backdrop-blur-xl">
-        <div className="app-accent-bar h-0.5 w-full" aria-hidden="true" />
-        <CardHeader className="flex flex-col gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-              <Layers3Icon />
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-base leading-tight font-semibold tracking-tight">
-                {settings.siteName}
-              </span>
-              <span className="truncate text-xs text-muted-foreground">
-                {settings.siteSubtitle}
-              </span>
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <CardTitle className="text-xl tracking-tight">
-              初始化 {settings.siteName}
-            </CardTitle>
-            <CardDescription>创建首个 Root 超级管理员账号</CardDescription>
-          </div>
-        </CardHeader>
-        <form onSubmit={submit}>
-          <CardContent className="flex flex-col gap-4">
-            <Alert variant="info">
-              <ShieldCheckIcon />
-              <AlertTitle>首次启动引导</AlertTitle>
-              <AlertDescription>
-                Root 账号拥有成员管理、站点设置与登录壁纸配置的最高权限。
-              </AlertDescription>
-            </Alert>
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="root-username">管理员用户名</FieldLabel>
-                <Input
-                  id="root-username"
-                  name="username"
-                  autoComplete="username"
-                  spellCheck={false}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  enterKeyHint="next"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {t('auth.setupTitle', { name: settings.siteName })}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('auth.setupDesc')}</p>
+        </div>
+
+        <Alert variant="info">
+          <ShieldCheckIcon />
+          <AlertTitle>{t('auth.setupAlertTitle')}</AlertTitle>
+          <AlertDescription>{t('auth.setupAlertDesc')}</AlertDescription>
+        </Alert>
+
+        <form onSubmit={submit} className="flex flex-col gap-6">
+          <FieldGroup className="gap-4">
+            <Field>
+              <FieldLabel htmlFor="root-username">{t('auth.rootUsername')}</FieldLabel>
+              <Input
+                id="root-username"
+                name="username"
+                autoComplete="username"
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                enterKeyHint="next"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                minLength={2}
+                className="h-11 rounded-full px-4 text-base md:h-9 md:rounded-lg md:px-3 md:text-sm"
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="root-email">{t('auth.emailOptional')}</FieldLabel>
+              <Input
+                id="root-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                spellCheck={false}
+                enterKeyHint="next"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@example.com"
+                className="h-11 rounded-full px-4 text-base md:h-9 md:rounded-lg md:px-3 md:text-sm"
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="root-password">{t('auth.password')}</FieldLabel>
+              <InputGroup className="h-11 rounded-full md:h-9 md:rounded-lg">
+                <InputGroupInput
+                  id="root-password"
+                  name="new-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  enterKeyHint="done"
+                  placeholder={t('auth.rootPasswordPlaceholder')}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   required
-                  minLength={2}
+                  minLength={6}
+                  className="h-full px-4 text-base md:px-3 md:text-sm"
                 />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="root-email">邮箱（可选）</FieldLabel>
-                <Input
-                  id="root-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@example.com"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="root-password">登录密码</FieldLabel>
-                <InputGroup>
-                  <InputGroupInput
-                    id="root-password"
-                    name="new-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    enterKeyHint="done"
-                    placeholder="至少 6 位高强度密码"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    minLength={6}
-                  />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      aria-label={showPassword ? '隐藏密码' : '显示密码'}
-                      onClick={() => setShowPassword((prev) => !prev)}
-                    >
-                      {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <Progress value={strength.value} className="h-1.5" />
-                  <FieldDescription>{strength.label}</FieldDescription>
-                </div>
-              </Field>
-            </FieldGroup>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-2 pt-2">
-            <Button type="submit" className="w-full" disabled={busy}>
-              {busy && <Spinner data-icon="inline-start" />}
-              创建管理员并进入控制台
-            </Button>
-            {isDemoMode && (
-              <div className="flex w-full items-center justify-between pt-1 text-xs text-muted-foreground">
-                <span>演示模式预览</span>
-                <button
-                  type="button"
-                  className="text-primary underline-offset-4 hover:underline"
-                  onClick={() => transitionNavigate('/login')}
-                >
-                  前往登录页
-                </button>
+                <InputGroupAddon align="inline-end" className="pr-1.5">
+                  <InputGroupButton
+                    aria-label={showPassword ? t('pwd.hide') : t('pwd.show')}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              <div className="flex flex-col gap-1.5 pt-1">
+                <Progress value={strength.value} className="h-1.5" />
+                <FieldDescription>{strengthLabel}</FieldDescription>
               </div>
-            )}
-          </CardFooter>
+            </Field>
+          </FieldGroup>
+
+          <Button
+            type="submit"
+            disabled={busy}
+            className="h-11 w-full rounded-full text-sm font-medium md:h-9 md:rounded-lg"
+          >
+            {busy && <Spinner data-icon="inline-start" />}
+            {t('auth.setupSubmit')}
+          </Button>
         </form>
-      </Card>
+
+        {isDemoMode && (
+          <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
+            <span>{t('auth.setupDemoPreview')}</span>
+            <button
+              type="button"
+              className="underline underline-offset-4 hover:text-foreground"
+              onClick={() => transitionNavigate('/login')}
+            >
+              {t('auth.toLogin')}
+            </button>
+          </div>
+        )}
+      </div>
     </AuthStage>
   )
 }

@@ -56,8 +56,13 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<SiteSettings>(() => {
     const stored = readJsonStorage<Partial<SiteSettings>>(STORAGE_KEYS.settings, {})
     return {
-      ...DEFAULT_SITE_SETTINGS,
-      ...stored,
+      siteName: stored.siteName || DEFAULT_SITE_SETTINGS.siteName,
+      allowRegistration:
+        typeof stored.allowRegistration === 'boolean'
+          ? stored.allowRegistration
+          : DEFAULT_SITE_SETTINGS.allowRegistration,
+      toastPosition: stored.toastPosition || DEFAULT_SITE_SETTINGS.toastPosition,
+      locale: stored.locale === 'en-US' ? 'en-US' : stored.locale === 'zh-CN' ? 'zh-CN' : DEFAULT_SITE_SETTINGS.locale,
       authWallpapers: {
         ...DEFAULT_AUTH_WALLPAPERS,
         ...(stored.authWallpapers ?? {}),
@@ -75,7 +80,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.title = `${settings.siteName} — ${settings.siteSubtitle}`
+      document.title = settings.siteName
       let iconLink = document.querySelector<HTMLLinkElement>("link[rel~='icon']")
       if (!iconLink) {
         iconLink = document.createElement('link')
@@ -87,7 +92,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         iconLink.href = APP_CONFIG.favicon
       }
     }
-  }, [settings.siteName, settings.siteSubtitle])
+  }, [settings.siteName])
 
   const persistSettings = useCallback((next: SiteSettings) => {
     const ok = writeJsonStorage(STORAGE_KEYS.settings, next)

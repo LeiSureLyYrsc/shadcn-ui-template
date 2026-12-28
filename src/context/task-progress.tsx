@@ -4,25 +4,28 @@ import {
   useContext,
   useEffect,
   useRef,
-  useState,
   type ReactNode,
 } from 'react'
-import { TaskProgressCard } from '@/components/layout/TaskProgressCard'
-import { useAppSettings } from '@/context/app-settings'
+import { toast } from 'sonner'
+import { TaskProgressToastCard } from '@/components/layout/TaskProgressCard'
+import { useI18n } from '@/i18n'
 import type { TaskProgressItem } from '@/types'
 
 interface TaskProgressContextValue {
-  task: TaskProgressItem | null
-  setTask: (task: TaskProgressItem | null) => void
+  showTask: (task: TaskProgressItem) => void
   startDemoTask: (title?: string, totalSteps?: number) => void
-  dismissTask: () => void
+  dismissTask: (id?: string) => void
 }
 
 const TaskProgressContext = createContext<TaskProgressContextValue | null>(null)
 
 export function TaskProgressProvider({ children }: { children: ReactNode }) {
-  const [task, setTask] = useState<TaskProgressItem | null>(null)
+  const { locale, t } = useI18n()
+  const localeRef = useRef(locale)
+  localeRef.current = locale
+
   const timerRef = useRef<number | null>(null)
+  const activeTaskIdRef = useRef<string | null>(null)
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -31,72 +34,94 @@ export function TaskProgressProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const dismissTask = useCallback(() => {
-    clearTimer()
-    setTask(null)
-  }, [clearTimer])
+  const dismissTask = useCallback(
+    (id?: string) => {
+      const targetId = id ?? activeTaskIdRef.current
+      if (!targetId) return
+      if (targetId === activeTaskIdRef.current) {
+        clearTimer()
+        activeTaskIdRef.current = null
+      }
+      toast.dismiss(targetId)
+    },
+    [clearTimer],
+  )
+
+  const renderTaskToast = useCallback(
+    (task: TaskProgressItem) => {
+      toast.custom(
+        (toastId) => (
+          <TaskProgressToastCard
+            task={task}
+            locale={localeRef.current}
+            onClose={() => dismissTask(String(toastId))}
+          />
+        ),
+        {
+          id: task.id,
+          duration: task.status === 'running' ? Number.POSITIVE_INFINITY : 4000,
+        },
+      )
+    },
+    [dismissTask],
+  )
+
+  const showTask = useCallback(
+    (task: TaskProgressItem) => {
+      activeTaskIdRef.current = task.id
+      renderTaskToast(task)
+    },
+    [renderTaskToast],
+  )
 
   const startDemoTask = useCallback(
-    (title = '批量同步配置快照', totalSteps = 6) => {
+    (title?: string, totalSteps = 6) => {
       clearTimer()
+      if (activeTaskIdRef.current) {
+        toast.dismiss(activeTaskIdRef.current)
+      }
       const total = Math.max(1, totalSteps)
-      setTask({
+      const resolvedTitle = title || t('task.defaultTitle')
+      let current: TaskProgressItem = {
         id: `task-${Date.now().toString(36)}`,
-        title,
+        title: resolvedTitle,
         status: 'running',
         total,
         done: 0,
         succeeded: 0,
         failed: 0,
-      })
+      }
+      activeTaskIdRef.current = current.id
+      renderTaskToast(current)
 
       timerRef.current = window.setInterval(() => {
-        setTask((prev) => {
-          if (!prev || prev.status !== 'running') {
-            clearTimer()
-            return prev
-          }
-          const nextDone = Math.min(prev.total, prev.done + 1)
-          const finished = nextDone >= prev.total
-          if (finished) {
-            clearTimer()
-          }
-          return {
-            ...prev,
-            done: nextDone,
-            succeeded: nextDone,
-            status: finished ? 'completed' : 'running',
-          }
-        })
+        if (current.status !== 'running') {
+          clearTimer()
+          return
+        }
+        const nextDone = Math.min(current.total, current.done + 1)
+        const finished = nextDone >= current.total
+        current = {
+          ...current,
+          done: nextDone,
+          succeeded: nextDone,
+          status: finished ? 'completed' : 'running',
+        }
+        if (finished) {
+          clearTimer()
+        }
+        renderTaskToast(current)
       }, 480)
     },
-    [clearTimer],
+    [clearTimer, renderTaskToast, t],
   )
 
   useEffect(() => clearTimer, [clearTimer])
 
   return (
-    <TaskProgressContext.Provider value={{ task, setTask, startDemoTask, dismissTask }}>
+    <TaskProgressContext.Provider value={{ showTask, startDemoTask, dismissTask }}>
       {children}
     </TaskProgressContext.Provider>
-  )
-}
-
-export function TaskProgressViewport() {
-  const { task, dismissTask } = useTaskProgress()
-  const { settings } = useAppSettings()
-  if (!task) return null
-
-  return (
-    <div className="pointer-events-none sticky top-14 z-10 col-start-1 row-start-1 h-[calc(100svh-3.5rem)] max-h-full w-full p-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-4">
-      <div className="relative size-full">
-        <TaskProgressCard
-          task={task}
-          position={settings.taskCardPosition}
-          onClose={dismissTask}
-        />
-      </div>
-    </div>
   )
 }
 

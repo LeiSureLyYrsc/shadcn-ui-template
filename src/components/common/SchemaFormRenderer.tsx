@@ -8,16 +8,19 @@ import { Combobox } from '@/components/ui/combobox'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useI18n, type TranslateFn } from '@/i18n'
 import type { FieldHint, SettingsSectionSpec } from '@/types'
 
 function TagListInput({
   value,
   onChange,
   placeholder,
+  t,
 }: {
   value: string[]
   onChange: (next: string[]) => void
   placeholder?: string
+  t: TranslateFn
 }) {
   const [draft, setDraft] = useState('')
   const add = () => {
@@ -32,7 +35,7 @@ function TagListInput({
         <Input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder={placeholder || '输入后回车添加'}
+          placeholder={placeholder || t('schema.tagPlaceholder')}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
@@ -41,7 +44,7 @@ function TagListInput({
           }}
         />
         <Button type="button" variant="outline" onClick={add}>
-          添加
+          {t('common.add')}
         </Button>
       </div>
       {value.length > 0 && (
@@ -52,8 +55,8 @@ function TagListInput({
               <button
                 type="button"
                 className="inline-flex items-center"
-                onClick={() => onChange(value.filter((t) => t !== tag))}
-                aria-label={`移除 ${tag}`}
+                onClick={() => onChange(value.filter((item) => item !== tag))}
+                aria-label={t('common.remove', { item: tag })}
               >
                 <XIcon className="size-3" />
               </button>
@@ -69,6 +72,7 @@ function renderField(
   field: FieldHint,
   value: unknown,
   onChange: (name: string, val: unknown) => void,
+  t: TranslateFn,
 ) {
   const id = `sf-${field.name}`
 
@@ -100,8 +104,8 @@ function renderField(
           id={id}
           value={String(value ?? '')}
           onValueChange={(v) => onChange(field.name, v)}
-          placeholder={field.placeholder || '请选择'}
-          searchPlaceholder="搜索选项..."
+          placeholder={field.placeholder || t('common.selectPlaceholder')}
+          searchPlaceholder={t('common.searchOptions')}
           searchable={(field.options || []).length > 4}
           options={(field.options || []).map((opt) => ({
             value: opt.value,
@@ -151,6 +155,7 @@ function renderField(
           value={arr}
           placeholder={field.placeholder}
           onChange={(next) => onChange(field.name, next)}
+          t={t}
         />
         {field.description && <FieldDescription>{field.description}</FieldDescription>}
       </Field>
@@ -197,16 +202,17 @@ export function SchemaFormRenderer({
   values: Record<string, unknown>
   onChange: (name: string, val: unknown) => void
 }) {
+  const { t } = useI18n()
   if (!sections.length) {
     return (
-      <p className="text-sm text-muted-foreground">当前未配置任何表单项。</p>
+      <p className="text-sm text-muted-foreground">{t('schema.empty')}</p>
     )
   }
 
   if (sections.length === 1) {
     return (
       <FieldGroup>
-        {sections[0].fields.map((f) => renderField(f, values[f.name], onChange))}
+        {sections[0].fields.map((f) => renderField(f, values[f.name], onChange, t))}
       </FieldGroup>
     )
   }
@@ -223,7 +229,7 @@ export function SchemaFormRenderer({
       {sections.map((sec) => (
         <TabsContent key={sec.id} value={sec.id}>
           <FieldGroup>
-            {sec.fields.map((f) => renderField(f, values[f.name], onChange))}
+            {sec.fields.map((f) => renderField(f, values[f.name], onChange, t))}
           </FieldGroup>
         </TabsContent>
       ))}
