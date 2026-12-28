@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <style>
+    .bg { fill: #171717; }
+    .stroke { stroke: #fafafa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #fafafa; }
+      .stroke { stroke: #171717; }
+    }
+  </style>
+  <rect class="bg" width="256" height="256" rx="56" />
+  <line class="stroke" x1="200" y1="128" x2="128" y2="200" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="26" />
+  <line class="stroke" x1="184" y1="56" x2="56" y2="184" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="26" />
+</svg>
