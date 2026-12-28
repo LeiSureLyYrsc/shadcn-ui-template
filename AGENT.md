@@ -32,7 +32,7 @@
 - **壁纸渐模糊失效**：`WallpaperBackdrop.tsx` 依赖多层 `<img>` 的内联 `filter: blur(...)` + `maskImage` / `WebkitMaskImage`，切勿改成 `backdrop-filter + mask-image`。
 - **抽屉被压窄、关闭跳变或滚动异常**：右侧 `SheetContent` 使用 `size="md" | "lg" | "xl"`，不要添加 `sm:max-w-sm/md/lg`；动态切换 `size` 的受控抽屉需将 `open` 与 `size` 拆成两个独立状态（关闭时不要把 `size` 置空回退到 `lg`），避免收起动画期间宽度突跳；滚动内容区使用 `min-h-0 flex-1 overflow-y-auto`。
 - **进度卡片与 Toast 层级**：`TaskProgressViewport`（`z-10`）与 `PageToasterViewport`（`z-60`）均渲染在内容区 `grid` 内（`sticky top-14`），绝不遮挡侧栏与顶栏，顶部中上/左上/右上自动落在 `TopBar` 下方，手机端底部自动避开悬浮底栏；Toast 默认开启右上角关闭按钮，层级严格保持 `<main> z-0 < TaskProgressViewport z-10 < TopBar z-20 < MobileBottomNav z-30 < Sheet z-50 < PageToasterViewport z-60`。
-- **移动端适配**：手机端隐藏左侧桌面侧栏触发器，改用 `MobileBottomNav` 分体式高斯模糊悬浮底栏（`h-16` 左侧主胶囊按视口宽度展示 3~4 个高频入口，溢出项隐藏；右侧等高椭圆「菜单」按钮永久常驻），展开菜单采用 `side="bottom"` 上拉抽屉并直接复用桌面侧边栏原语（`SidebarGroup` / `SidebarMenu` / `SidebarUserMenu`）。导航短标题与固定优先级在 `src/config.ts` 的 `shortLabel` / `mobilePin` / `APP_CONFIG.mobileNav` 中配置。
+- **移动端适配**：手机端隐藏左侧桌面侧栏触发器，改用 `MobileBottomNav` 分体式液态玻璃悬浮底栏（`h-[4.75rem] min-h-[68px]` 左侧主胶囊按视口宽度展示 3~4 个高频入口，溢出项隐藏；右侧等高椭圆「菜单」按钮永久常驻）。支持长按（`180ms` 或横向滑动 `≥10px`）唤起 `app-glass-lens` 液态玻璃折射透镜拖动切换页面；拖动至「菜单」按钮松手时不会切换页面，透镜弹性回弹至拖动前位置并展开 `side="bottom"` 上拉菜单（直接复用桌面侧边栏原语 `SidebarGroup` / `SidebarMenu` / `SidebarUserMenu`）。导航短标题与固定优先级在 `src/config.ts` 的 `shortLabel` / `mobilePin` / `APP_CONFIG.mobileNav` 中配置。
 - **主题按钮菜单收起过快**：`ThemeToggle` 通过 `hovered || focused` 双状态控制，聚焦或点击切换后菜单保持常驻，直至焦点离开组件、点击外部或按下 `Escape`。
 
 ---

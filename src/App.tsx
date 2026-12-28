@@ -52,7 +52,7 @@ function ConsoleLayout() {
           <main
             data-page-focus
             tabIndex={-1}
-            className="relative z-0 col-start-1 row-start-1 flex min-w-0 flex-col p-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] outline-none md:p-6"
+            className="relative z-0 col-start-1 row-start-1 flex min-w-0 flex-col p-4 pb-[calc(7.25rem+env(safe-area-inset-bottom))] outline-none md:p-6"
           >
             <div key={location.pathname} className="app-page-enter flex flex-1 flex-col">
               <Routes>
@@ -83,7 +83,7 @@ function ConsoleLayout() {
 function PageToasterViewport() {
   const { settings } = useAppSettings()
   return (
-    <div className="pointer-events-none sticky top-14 z-60 col-start-1 row-start-1 h-[calc(100svh-3.5rem)] max-h-full w-full p-4 pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-4">
+    <div className="pointer-events-none sticky top-14 z-60 col-start-1 row-start-1 h-[calc(100svh-3.5rem)] max-h-full w-full p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4">
       <div data-page-toaster="" className="relative size-full">
         <Toaster
           position={settings.toastPosition}
