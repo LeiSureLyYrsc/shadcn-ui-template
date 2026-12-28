@@ -30,25 +30,32 @@ export function AuthStage({ wallpapers, children }: AuthStageProps) {
         className="absolute inset-0 size-full"
       />
 
-      {/* Right-aligned borderless frosted form pane (mirrored from passport.mahoutsukai.cn/login) */}
-      <div className="app-auth-pane relative z-10 flex min-h-screen w-full flex-col lg:ml-auto lg:w-1/2">
-        <header className="flex items-center justify-between gap-3 px-6 pt-6 lg:px-10 lg:pt-8">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-              <Layers3Icon className="size-4" />
-            </div>
-            <span className="truncate text-sm font-semibold tracking-tight">
-              {settings.siteName}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <LanguageToggle />
-            <ThemeToggle />
-          </div>
-        </header>
+      {/* Seamless diffusion veil reaching solid background before the input area */}
+      <div
+        aria-hidden="true"
+        className="app-auth-veil pointer-events-none absolute inset-0"
+      />
 
-        <main className="flex flex-1 items-center justify-center px-6 py-8 lg:px-10">
-          <div className="app-auth-enter w-full max-w-[360px]">{children}</div>
+      {/* Floating top-right language & theme controls */}
+      <div className="absolute top-5 right-5 z-20 flex items-center gap-1 lg:top-6 lg:right-6">
+        <LanguageToggle />
+        <ThemeToggle />
+      </div>
+
+      {/* Right-aligned top-anchored form area */}
+      <div className="relative z-10 flex min-h-screen w-full flex-col lg:ml-auto lg:w-1/2">
+        <main className="flex flex-1 items-start justify-center px-6 pt-[9vh] pb-12 sm:pt-[10vh] lg:px-10 lg:pt-[10vh]">
+          <div className="app-auth-enter flex w-full max-w-[360px] flex-col gap-6">
+            <div className="flex flex-col items-center gap-2.5 text-center">
+              <div className="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+                <Layers3Icon className="size-5" />
+              </div>
+              <span className="text-base font-semibold tracking-tight">
+                {settings.siteName}
+              </span>
+            </div>
+            {children}
+          </div>
         </main>
       </div>
 

@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/command'
 import { LanguageToggle } from '@/components/language-toggle'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { NAV_GROUPS, resolveRouteTitle } from '@/config'
+import { AUTH_ROUTES, NAV_GROUPS, resolveRouteSubTitle, resolveRouteTitle } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
 import { useTaskProgress } from '@/context/task-progress'
@@ -58,6 +58,7 @@ export function TopBar() {
   }, [])
 
   const title = resolveRouteTitle(location.pathname, location.search, workspaces, t)
+  const subTitle = resolveRouteSubTitle(location.pathname, location.hash, t)
 
   const go = (path: string) => {
     setCmdOpen(false)
@@ -76,8 +77,20 @@ export function TopBar() {
             </BreadcrumbItem>
             <BreadcrumbSeparator />
             <BreadcrumbItem>
-              <BreadcrumbPage>{title}</BreadcrumbPage>
+              {subTitle ? (
+                <span className="text-muted-foreground">{title}</span>
+              ) : (
+                <BreadcrumbPage>{title}</BreadcrumbPage>
+              )}
             </BreadcrumbItem>
+            {subTitle && (
+              <>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage>{subTitle}</BreadcrumbPage>
+                </BreadcrumbItem>
+              </>
+            )}
           </BreadcrumbList>
         </Breadcrumb>
       </div>
@@ -122,9 +135,9 @@ export function TopBar() {
                 <CommandGroup key={group.id} heading={t(group.labelKey)}>
                   {group.items
                     .filter((item) => !item.adminOnly || isAdmin)
-                    .map((item) => {
+                    .flatMap((item) => {
                       const label = t(item.labelKey)
-                      return (
+                      const entries = [
                         <CommandItem
                           key={item.to}
                           value={[label, ...(item.keywords ?? [])].join(' ')}
@@ -132,8 +145,31 @@ export function TopBar() {
                         >
                           <item.icon />
                           <span>{label}</span>
-                        </CommandItem>
-                      )
+                        </CommandItem>,
+                      ]
+                      if (item.to !== '/' && item.subPages?.length) {
+                        for (const sub of item.subPages) {
+                          const subLabel = t(sub.labelKey)
+                          const target = `${item.to}#${sub.hash}`
+                          entries.push(
+                            <CommandItem
+                              key={target}
+                              value={[
+                                label,
+                                subLabel,
+                                sub.hash,
+                                ...(sub.aliases ?? []),
+                                ...(sub.keywords ?? []),
+                              ].join(' ')}
+                              onSelect={() => go(target)}
+                            >
+                              <item.icon />
+                              <span>{`${label} · ${subLabel}`}</span>
+                            </CommandItem>,
+                          )
+                        }
+                      }
+                      return entries
                     })}
                 </CommandGroup>
               ))}
@@ -159,10 +195,16 @@ export function TopBar() {
                 >
                   {t('topbar.runDemoTask')}
                 </CommandItem>
-                <CommandItem onSelect={() => go('/login')}>
+                <CommandItem onSelect={() => go(AUTH_ROUTES.login)}>
                   {t('topbar.previewLogin')}
                 </CommandItem>
-                <CommandItem onSelect={() => go('/setup')}>
+                <CommandItem onSelect={() => go(AUTH_ROUTES.register)}>
+                  {t('topbar.previewRegister')}
+                </CommandItem>
+                <CommandItem onSelect={() => go(AUTH_ROUTES.recovery)}>
+                  {t('topbar.previewRecovery')}
+                </CommandItem>
+                <CommandItem onSelect={() => go(AUTH_ROUTES.setup)}>
                   {t('topbar.previewSetup')}
                 </CommandItem>
               </CommandGroup>

@@ -38,6 +38,7 @@ import { SchemaFormRenderer } from '@/components/common/SchemaFormRenderer'
 import { WallpaperSettingsPanel } from '@/components/layout/WallpaperSettingsPanel'
 import { APP_CONFIG, OVERLAY_POSITION_OPTIONS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
+import { useHashTab } from '@/hooks/use-hash-tab'
 import {
   DEMO_SCHEMA_INITIAL_VALUES,
   DEMO_SCHEMA_SECTIONS,
@@ -47,9 +48,14 @@ import { SUPPORTED_LOCALES, useI18n } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
 import type { Locale, OverlayPosition, WebhookItem } from '@/types'
 
+const SETTINGS_TABS = ['general', 'wallpaper', 'notice'] as const
+
 export function SettingsPage() {
   const { settings, updateSettings } = useAppSettings()
   const { locale, setLocale, t } = useI18n()
+  const [activeTab, setActiveTab] = useHashTab(SETTINGS_TABS, 'general', {
+    aliases: { alerts: 'notice' },
+  })
   const [siteName, setSiteName] = useState(settings.siteName)
   const [allowRegistration, setAllowRegistration] = useState(settings.allowRegistration)
   const [toastPosition, setToastPosition] = useState<OverlayPosition>(
@@ -107,11 +113,11 @@ export function SettingsPage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t('nav.settings')} />
 
-      <Tabs defaultValue="general" className="flex flex-col gap-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-4">
         <TabsList>
           <TabsTrigger value="general">{t('settings.tabGeneral')}</TabsTrigger>
           <TabsTrigger value="wallpaper">{t('settings.tabWallpaper')}</TabsTrigger>
-          <TabsTrigger value="alerts">{t('settings.tabAlerts')}</TabsTrigger>
+          <TabsTrigger value="notice">{t('settings.tabAlerts')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="general" className="flex flex-col gap-4">
@@ -219,7 +225,7 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="alerts" className="flex flex-col gap-4">
+        <TabsContent value="notice" className="flex flex-col gap-4">
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <div>

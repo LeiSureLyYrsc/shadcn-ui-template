@@ -52,6 +52,7 @@ import { SchemaFormRenderer } from '@/components/common/SchemaFormRenderer'
 import { OVERLAY_POSITION_OPTIONS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useTaskProgress } from '@/context/task-progress'
+import { useHashTab } from '@/hooks/use-hash-tab'
 import { useI18n } from '@/i18n'
 import {
   DEMO_SCHEMA_INITIAL_VALUES,
@@ -104,10 +105,13 @@ export function FilterField({ value, onChange }: { value: string; onChange: (v: 
   )
 }`
 
+const COMPONENT_TABS = ['tokens', 'forms', 'overlays', 'content'] as const
+
 export function ComponentsShowcasePage() {
   const { settings, updateSettings } = useAppSettings()
   const { startDemoTask } = useTaskProgress()
   const { t } = useI18n()
+  const [activeTab, setActiveTab] = useHashTab(COMPONENT_TABS, 'tokens')
   const [schemaValues, setSchemaValues] = useState<Record<string, unknown>>(
     DEMO_SCHEMA_INITIAL_VALUES,
   )
@@ -127,7 +131,7 @@ export function ComponentsShowcasePage() {
     <div className="flex flex-col gap-6">
       <PageHeader title={t('nav.components')} />
 
-      <Tabs defaultValue="tokens" className="flex flex-col gap-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col gap-4">
         <TabsList>
           <TabsTrigger value="tokens">{t('comp.tabTokens')}</TabsTrigger>
           <TabsTrigger value="forms">{t('comp.tabForms')}</TabsTrigger>

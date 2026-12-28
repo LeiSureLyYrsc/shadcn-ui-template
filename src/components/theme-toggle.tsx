@@ -4,7 +4,7 @@ import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
 import { useI18n, type TranslationKey } from '@/i18n'
 import { cn } from '@/lib/utils'
-import { runViewTransition } from '@/lib/view-transition'
+import { runThemeTransition } from '@/lib/view-transition'
 
 type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -23,6 +23,15 @@ function normalizeThemeMode(value: string | undefined): ThemeMode {
     return value
   }
   return 'system'
+}
+
+function resolveModeIsDark(mode: ThemeMode): boolean {
+  if (mode === 'dark') return true
+  if (mode === 'light') return false
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+  }
+  return false
 }
 
 export function ThemeToggle() {
@@ -82,21 +91,18 @@ export function ThemeToggle() {
   }
 
   const applyTheme = (next: ThemeMode, anchorEl: HTMLElement | null) => {
-    if (anchorEl) {
-      const rect = anchorEl.getBoundingClientRect()
-      const x = rect.left + rect.width / 2
-      const y = rect.top + rect.height / 2
-      const maxRadius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
-      )
-      const rootStyle = document.documentElement.style
-      rootStyle.setProperty('--vt-x', `${x}px`)
-      rootStyle.setProperty('--vt-y', `${y}px`)
-      rootStyle.setProperty('--vt-r', `${maxRadius}px`)
-    }
-    runViewTransition(() => setTheme(next), {
-      rootClass: 'app-theme-transition',
+    const origin = anchorEl
+      ? (() => {
+          const rect = anchorEl.getBoundingClientRect()
+          return {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          }
+        })()
+      : undefined
+    runThemeTransition(() => setTheme(next), {
+      nextIsDark: resolveModeIsDark(next),
+      origin,
     })
   }
 

@@ -38,6 +38,7 @@ import { StatCard } from '@/components/common/StatCard'
 import { HighlightedCodeBlock } from '@/components/common/HighlightedCodeBlock'
 import { DASHBOARD_SNAPSHOTS } from '@/data/mock-data'
 import { useTaskProgress } from '@/context/task-progress'
+import { useHashTab } from '@/hooks/use-hash-tab'
 import { useI18n } from '@/i18n'
 import { formatCompact, formatCurrency, formatPercent } from '@/lib/format'
 import { pageLoading } from '@/lib/page-loading'
@@ -72,9 +73,12 @@ pnpm dlx shadcn@latest add accordion calendar
 pnpm run build
 pnpm run audit:ui`
 
+const QUICK_START_TABS = ['page', 'theme', 'cli'] as const
+
 export function DashboardPage() {
   const { startDemoTask } = useTaskProgress()
   const { t } = useI18n()
+  const [quickStartTab, setQuickStartTab] = useHashTab(QUICK_START_TABS, 'page')
   const [period, setPeriod] = useState<'24' | '168' | '720'>('24')
   const [loading, setLoading] = useState(false)
   const timerRef = useRef<number | null>(null)
@@ -267,7 +271,7 @@ export function DashboardPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="page" className="flex flex-col gap-3">
+          <Tabs value={quickStartTab} onValueChange={setQuickStartTab} className="flex flex-col gap-3">
             <TabsList>
               <TabsTrigger value="page">{t('dashboard.tabPage')}</TabsTrigger>
               <TabsTrigger value="theme">{t('dashboard.tabTheme')}</TabsTrigger>

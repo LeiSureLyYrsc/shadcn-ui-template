@@ -12,10 +12,10 @@ import { cn } from '@/lib/utils'
 import type { AuthWallpapersConfig } from '@/types'
 
 const LTR_BLUR_LAYERS = [
-  { factor: 0.16, mask: 'linear-gradient(to right, transparent 6%, black 34%)' },
-  { factor: 0.4, mask: 'linear-gradient(to right, transparent 22%, black 52%)' },
-  { factor: 0.7, mask: 'linear-gradient(to right, transparent 40%, black 72%)' },
-  { factor: 1.0, mask: 'linear-gradient(to right, transparent 58%, black 90%)' },
+  { factor: 0.18, mask: 'linear-gradient(to right, transparent 4%, black 28%)' },
+  { factor: 0.44, mask: 'linear-gradient(to right, transparent 16%, black 42%)' },
+  { factor: 0.74, mask: 'linear-gradient(to right, transparent 28%, black 54%)' },
+  { factor: 1.0, mask: 'linear-gradient(to right, transparent 40%, black 66%)' },
 ] as const
 
 const RADIAL_BLUR_LAYERS = [
@@ -110,6 +110,9 @@ export function WallpaperBackdrop({
     if (reduceMotion) return
 
     const timer = window.setInterval(() => {
+      if (document.documentElement.classList.contains('app-theme-transition')) {
+        return
+      }
       setInternalIndex((prev) => {
         if (order === 'random' && items.length > 1) {
           let next = Math.floor(Math.random() * items.length)
@@ -134,7 +137,7 @@ export function WallpaperBackdrop({
   }
 
   return (
-    <div className={cn('relative overflow-hidden bg-muted', className)}>
+    <div className={cn('relative overflow-hidden bg-stage', className)}>
       {/* Cross-fading wallpaper layers with inline CSS filter:blur + mask-image progressive blur */}
       {items.map((item, idx) => {
         const isActive = idx === activeIndex
@@ -182,7 +185,10 @@ export function WallpaperBackdrop({
 
       {/* Minimal rotation controls only when multiple wallpapers exist */}
       {interactive && items.length > 1 && (
-        <div className="absolute bottom-5 left-5 z-20 flex items-center gap-1 rounded-full border border-border/60 bg-background/65 px-1.5 py-1 shadow-sm backdrop-blur-md">
+        <div
+          data-wallpaper-controls=""
+          className="absolute bottom-5 left-5 z-20 flex items-center gap-1 rounded-full border border-border/60 bg-background/65 px-1.5 py-1 shadow-sm backdrop-blur-md"
+        >
           <Button
             type="button"
             variant="ghost"

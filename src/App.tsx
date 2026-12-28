@@ -59,6 +59,20 @@ function resolveDockIndex(
   )
 }
 
+function SettingsRedirect() {
+  const location = useLocation()
+  return (
+    <Navigate
+      to={{
+        pathname: '/admin/settings',
+        search: location.search,
+        hash: location.hash,
+      }}
+      replace
+    />
+  )
+}
+
 function ConsoleLayout() {
   const { user, initialized, loading } = useAuth()
   const location = useLocation()
@@ -129,6 +143,7 @@ function ConsoleLayout() {
                   <>
                     <Route path="/admin/members" element={<MembersPage />} />
                     <Route path="/admin/settings" element={<SettingsPage />} />
+                    <Route path="/settings" element={<SettingsRedirect />} />
                   </>
                 )}
                 <Route path="*" element={<Navigate to="/" replace />} />
@@ -172,7 +187,15 @@ export default function App() {
                   <TopLoadingBar />
                   <Routes>
                     <Route path="/setup" element={<SetupPage />} />
-                    <Route path="/login" element={<LoginPage />} />
+                    <Route element={<LoginPage />}>
+                      <Route path="/login" element={null} />
+                      <Route path="/register" element={null} />
+                      <Route path="/recovery" element={null} />
+                    </Route>
+                    <Route
+                      path="/forgot-password"
+                      element={<Navigate to="/recovery" replace />}
+                    />
                     <Route path="/*" element={<ConsoleLayout />} />
                   </Routes>
                 </BrowserRouter>

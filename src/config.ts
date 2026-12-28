@@ -134,8 +134,25 @@ export const TEMPLATE_REPO_LINK: {
 }
 
 /**
+ * 独立认证页路径
+ */
+export const AUTH_ROUTES = {
+  login: '/login',
+  register: '/register',
+  recovery: '/recovery',
+  setup: '/setup',
+} as const
+
+/**
  * 侧边栏菜单、顶栏面包屑与 ⌘K 快速跳转唯一数据源
  */
+export interface NavSubPageConfig {
+  hash: string
+  labelKey: TranslationKey
+  aliases?: readonly string[]
+  keywords?: string[]
+}
+
 export interface NavItemConfig {
   to: string
   labelKey: TranslationKey
@@ -145,6 +162,7 @@ export interface NavItemConfig {
   end?: boolean
   adminOnly?: boolean
   keywords?: string[]
+  subPages?: readonly NavSubPageConfig[]
 }
 
 export interface NavGroupConfig {
@@ -167,6 +185,11 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         icon: LayoutDashboardIcon,
         end: true,
         keywords: ['dashboard', 'home', 'overview', '首页', '仪表盘'],
+        subPages: [
+          { hash: 'page', labelKey: 'dashboard.tabPage', keywords: ['page', '页面', '示例'] },
+          { hash: 'theme', labelKey: 'dashboard.tabTheme', keywords: ['theme', 'css', '主题', '令牌'] },
+          { hash: 'cli', labelKey: 'dashboard.tabCli', keywords: ['cli', 'shadcn', '命令'] },
+        ],
       },
       {
         to: '/records',
@@ -198,6 +221,12 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         shortLabelKey: 'nav.components.short',
         icon: PaletteIcon,
         keywords: ['components', 'design', 'tokens', '组件', '规范'],
+        subPages: [
+          { hash: 'tokens', labelKey: 'comp.tabTokens', keywords: ['tokens', 'colors', '语义', '颜色'] },
+          { hash: 'forms', labelKey: 'comp.tabForms', keywords: ['forms', 'input', '表单', '控件'] },
+          { hash: 'overlays', labelKey: 'comp.tabOverlays', keywords: ['overlays', 'sheet', 'toast', '弹层', '反馈'] },
+          { hash: 'content', labelKey: 'comp.tabContent', keywords: ['content', 'markdown', 'code', '内容', '代码'] },
+        ],
       },
     ],
   },
@@ -221,6 +250,16 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         icon: SettingsIcon,
         adminOnly: true,
         keywords: ['settings', 'wallpaper', 'webhook', '设置'],
+        subPages: [
+          { hash: 'general', labelKey: 'settings.tabGeneral', keywords: ['general', 'site', 'toast', '基础'] },
+          { hash: 'wallpaper', labelKey: 'settings.tabWallpaper', keywords: ['wallpaper', 'blur', '壁纸'] },
+          {
+            hash: 'notice',
+            labelKey: 'settings.tabAlerts',
+            aliases: ['alerts'],
+            keywords: ['notice', 'alerts', 'webhook', '通知', '告警'],
+          },
+        ],
       },
     ],
   },
@@ -254,4 +293,35 @@ export function resolveRouteTitle(
   }
 
   return t('nav.console')
+}
+
+export function resolveRouteSubTitle(
+  pathname: string,
+  hash = '',
+  t: TranslateFn,
+): string | null {
+  const raw = hash.replace(/^#/, '').trim()
+  if (!raw) return null
+  let normalized = raw
+  try {
+    normalized = decodeURIComponent(raw)
+  } catch {
+    normalized = raw
+  }
+
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      const matchedRoute = item.end
+        ? pathname === item.to
+        : pathname === item.to || pathname.startsWith(`${item.to}/`)
+      if (!matchedRoute || !item.subPages?.length) continue
+
+      const sub = item.subPages.find(
+        (entry) => entry.hash === normalized || entry.aliases?.includes(normalized),
+      )
+      return sub ? t(sub.labelKey) : null
+    }
+  }
+
+  return null
 }
