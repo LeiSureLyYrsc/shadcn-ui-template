@@ -72,11 +72,21 @@ interface RectBox {
   height: number
 }
 
+interface DockSlot {
+  target: Exclude<DragTarget, null>
+  rect: RectBox
+  center: number
+}
+
 interface LensState extends RectBox {
   phase: 'dragging' | 'settling' | 'spring-back'
   target: DragTarget
   fadeOut?: boolean
 }
+
+const LENS_MAGNET_STRENGTH = 0.16
+const LENS_EDGE_RUBBER_FACTOR = 0.18
+const TARGET_HYSTERESIS_PX = 5
 
 function isSameTarget(a: DragTarget, b: DragTarget): boolean {
   if (a === b) return true
@@ -268,6 +278,7 @@ export function MobileBottomNav() {
       // Clear any previous gesture cleanly
       cleanupDragRef.current?.()
       clearTimers()
+      setLens((prev) => (prev === null ? prev : null))
 
       const dockRect = dockEl.getBoundingClientRect()
       const navEl = navRef.current
@@ -289,18 +300,55 @@ export function MobileBottomNav() {
           : { left: 0, top: 6, width: 0, height: Math.max(44, dockRect.height - 12) }
       })
       const menuEl = menuBtnRef.current
-      const menuHitLeft = menuEl ? menuEl.offsetLeft : null
+      const menuLensWidth = menuEl
+        ? Math.min(menuEl.offsetWidth, Math.max(48, menuEl.offsetWidth - 8))
+        : 0
       const menuRect: RectBox | null = menuEl
         ? {
-            left: menuEl.offsetLeft + 4,
+            left: menuEl.offsetLeft + (menuEl.offsetWidth - menuLensWidth) / 2,
             top: tabRects.length > 0 ? tabRects[0].top : menuEl.offsetTop + 6,
-            width: Math.max(48, menuEl.offsetWidth - 8),
+            width: menuLensWidth,
             height:
               tabRects.length > 0
                 ? tabRects[0].height
                 : Math.max(44, menuEl.offsetHeight - 12),
           }
         : null
+      const slots: DockSlot[] = [
+        ...tabRects.map((rect, index) => ({
+          target: { type: 'tab', index } as const,
+          rect,
+          center: rect.left + rect.width / 2,
+        })),
+        ...(menuRect
+          ? [
+              {
+                target: { type: 'menu' } as const,
+                rect: menuRect,
+                center: menuRect.left + menuRect.width / 2,
+              },
+            ]
+          : []),
+      ]
+      const boundaries: number[] = []
+      const boundaryHysteresis: number[] = []
+      for (let i = 0; i < slots.length - 1; i += 1) {
+        const a = slots[i]
+        const b = slots[i + 1]
+        let boundary = (a.center + b.center) / 2
+        if (a.target.type === 'tab' && b.target.type === 'menu') {
+          const navRight = navEl
+            ? navEl.offsetLeft + navEl.offsetWidth
+            : a.rect.left + a.rect.width
+          const menuOuterLeft = menuEl ? menuEl.offsetLeft : b.rect.left
+          const rawGapMid = (navRight + menuOuterLeft) / 2
+          boundary = Math.min(b.center, Math.max(a.center, rawGapMid))
+        }
+        boundaries.push(boundary)
+        boundaryHysteresis.push(
+          Math.min(TARGET_HYSTERESIS_PX, Math.max(0, (b.center - a.center) * 0.12)),
+        )
+      }
       const prevActiveIndex = activeIndex
       const itemsSnapshot = dockItems
 
@@ -326,74 +374,121 @@ export function MobileBottomNav() {
       let dragActive = false
       let currentTarget: DragTarget = origin
 
-      const minLeft = tabRects.length > 0 ? tabRects[0].left : startRect.left
-      const maxRight = menuRect
-        ? menuRect.left + menuRect.width
-        : tabRects.length > 0
-          ? tabRects[tabRects.length - 1].left + tabRects[tabRects.length - 1].width
-          : dockRect.width
-
-      const resolveTarget = (clientX: number, clientY: number): DragTarget => {
+      const resolveTarget = (
+        clientX: number,
+        clientY: number,
+        prevTarget: DragTarget,
+      ): DragTarget => {
         const relX = clientX - dockRect.left
         const relY = clientY - dockRect.top
 
-        if (relY < -90 || relY > dockRect.height + 90) {
+        if (relY < -90 || relY > dockRect.height + 90 || slots.length === 0) {
           return null
         }
 
-        if (menuHitLeft !== null && relX >= menuHitLeft - 8) {
-          return { type: 'menu' }
+        if (slots.length === 1) {
+          return slots[0].target
         }
 
-        if (tabRects.length === 0) {
-          return menuRect ? { type: 'menu' } : null
-        }
-
-        let bestIdx = 0
-        let bestDist = Number.POSITIVE_INFINITY
-        for (let i = 0; i < tabRects.length; i += 1) {
-          const center = tabRects[i].left + tabRects[i].width / 2
-          const dist = Math.abs(relX - center)
-          if (dist < bestDist) {
-            bestDist = dist
-            bestIdx = i
+        if (prevTarget) {
+          const prevIdx = slots.findIndex((slot) => isSameTarget(slot.target, prevTarget))
+          if (prevIdx >= 0) {
+            const leftBound =
+              prevIdx > 0
+                ? boundaries[prevIdx - 1] - boundaryHysteresis[prevIdx - 1]
+                : Number.NEGATIVE_INFINITY
+            const rightBound =
+              prevIdx < slots.length - 1
+                ? boundaries[prevIdx] + boundaryHysteresis[prevIdx]
+                : Number.POSITIVE_INFINITY
+            if (relX >= leftBound && relX <= rightBound) {
+              return slots[prevIdx].target
+            }
           }
         }
-        return { type: 'tab', index: bestIdx }
+
+        for (let i = 0; i < boundaries.length; i += 1) {
+          if (relX < boundaries[i]) {
+            return slots[i].target
+          }
+        }
+        return slots[slots.length - 1].target
       }
 
-      const rectForTarget = (target: DragTarget): RectBox => {
-        if (target?.type === 'menu' && menuRect) return menuRect
-        if (target?.type === 'tab' && tabRects[target.index]) {
-          return tabRects[target.index]
+      const computeLensBox = (relX: number): RectBox => {
+        if (slots.length === 0) {
+          return startRect
         }
-        return returnRect
+        const first = slots[0]
+        if (slots.length === 1 || relX <= first.center) {
+          const center = rubberBand(
+            relX,
+            first.center,
+            first.center,
+            LENS_EDGE_RUBBER_FACTOR,
+          )
+          return {
+            left: center - first.rect.width / 2,
+            top: first.rect.top,
+            width: first.rect.width,
+            height: first.rect.height,
+          }
+        }
+        const last = slots[slots.length - 1]
+        if (relX >= last.center) {
+          const center = rubberBand(
+            relX,
+            last.center,
+            last.center,
+            LENS_EDGE_RUBBER_FACTOR,
+          )
+          return {
+            left: center - last.rect.width / 2,
+            top: last.rect.top,
+            width: last.rect.width,
+            height: last.rect.height,
+          }
+        }
+
+        let segIdx = 0
+        for (let i = 0; i < slots.length - 1; i += 1) {
+          if (relX <= slots[i + 1].center) {
+            segIdx = i
+            break
+          }
+        }
+        const a = slots[segIdx]
+        const b = slots[segIdx + 1]
+        const span = b.center - a.center
+        const t = span > 0 ? Math.min(1, Math.max(0, (relX - a.center) / span)) : 0
+        const smoothT = t * t * (3 - 2 * t)
+        const magnetT =
+          t - (LENS_MAGNET_STRENGTH / (2 * Math.PI)) * Math.sin(2 * Math.PI * t)
+        const center = a.center + span * magnetT
+        const width = a.rect.width + (b.rect.width - a.rect.width) * smoothT
+        const height = a.rect.height + (b.rect.height - a.rect.height) * smoothT
+        const top = a.rect.top + (b.rect.top - a.rect.top) * smoothT
+        return {
+          left: center - width / 2,
+          top,
+          width,
+          height,
+        }
       }
 
       const updateLensAt = (clientX: number, clientY: number) => {
-        const nextTarget = resolveTarget(clientX, clientY)
+        const nextTarget = resolveTarget(clientX, clientY, currentTarget)
         if (!isSameTarget(currentTarget, nextTarget)) {
           currentTarget = nextTarget
           if (nextTarget) triggerHaptic(5)
         }
 
         const relX = clientX - dockRect.left
-        const targetRect = rectForTarget(nextTarget)
-        const rawLeft = relX - targetRect.width / 2
-        const magnetLeft = rawLeft * 0.82 + targetRect.left * 0.18
-        const clampedLeft = rubberBand(
-          magnetLeft,
-          minLeft,
-          Math.max(minLeft, maxRight - targetRect.width),
-          0.18,
-        )
+        const lensBox = computeLensBox(relX)
 
         setLens({
           phase: 'dragging',
-          left: clampedLeft,
-          top: targetRect.top,
-          width: targetRect.width,
-          height: targetRect.height,
+          ...lensBox,
           target: nextTarget,
           fadeOut: false,
         })
