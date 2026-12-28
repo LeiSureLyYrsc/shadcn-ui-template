@@ -1,5 +1,6 @@
-import { useRef } from 'react'
+import { lazy, Suspense, useRef, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -9,20 +10,50 @@ import { APP_CONFIG, NAV_GROUPS } from '@/config'
 import { AppSettingsProvider, useAppSettings } from '@/context/app-settings'
 import { AuthProvider, useAuth } from '@/context/auth'
 import { TaskProgressProvider } from '@/context/task-progress'
-import { I18nProvider } from '@/i18n'
+import { I18nProvider, useI18n } from '@/i18n'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { TopBar } from '@/components/layout/TopBar'
 import { TopLoadingBar } from '@/components/layout/TopLoadingBar'
 import { LoginPage } from '@/pages/Login'
 import { SetupPage } from '@/pages/Setup'
-import { DashboardPage } from '@/pages/Dashboard'
-import { RecordsPage } from '@/pages/Records'
-import { ChatPlaygroundPage } from '@/pages/ChatPlayground'
-import { ActivityLogsPage } from '@/pages/ActivityLogs'
-import { ComponentsShowcasePage } from '@/pages/ComponentsShowcase'
-import { MembersPage } from '@/pages/admin/Members'
-import { SettingsPage } from '@/pages/admin/Settings'
+
+function PageLoadError() {
+  const { t } = useI18n()
+  return (
+    <div role="alert" className="m-auto flex flex-col items-center gap-3">
+      <p>{t('common.pageLoadFailed')}</p>
+      <Button variant="outline" onClick={() => window.location.reload()}>
+        {t('common.refresh')}
+      </Button>
+    </div>
+  )
+}
+
+function lazyPage<Name extends string>(
+  name: Name,
+  load: () => Promise<Record<Name, ComponentType>>,
+) {
+  return lazy(async () => {
+    try {
+      const module = await load()
+      return { default: module[name] }
+    } catch {
+      return { default: PageLoadError }
+    }
+  })
+}
+
+const DashboardPage = lazyPage('DashboardPage', () => import('@/pages/Dashboard'))
+const RecordsPage = lazyPage('RecordsPage', () => import('@/pages/Records'))
+const ChatPlaygroundPage = lazyPage('ChatPlaygroundPage', () => import('@/pages/ChatPlayground'))
+const ActivityLogsPage = lazyPage('ActivityLogsPage', () => import('@/pages/ActivityLogs'))
+const ComponentsShowcasePage = lazyPage(
+  'ComponentsShowcasePage',
+  () => import('@/pages/ComponentsShowcase'),
+)
+const MembersPage = lazyPage('MembersPage', () => import('@/pages/admin/Members'))
+const SettingsPage = lazyPage('SettingsPage', () => import('@/pages/admin/Settings'))
 
 type PageAnimClass =
   | 'app-page-enter'
@@ -75,6 +106,7 @@ function SettingsRedirect() {
 
 function ConsoleLayout() {
   const { user, initialized, loading } = useAuth()
+  const { t } = useI18n()
   const location = useLocation()
   const prevRouteRef = useRef<{ key: string; dockIndex: number } | null>(null)
   const pageAnimRef = useRef<PageAnimClass>('app-page-enter')
@@ -132,23 +164,25 @@ function ConsoleLayout() {
             tabIndex={-1}
             className="relative z-0 col-start-1 row-start-1 flex min-w-0 flex-col overflow-x-clip p-4 pb-[calc(7.25rem+env(safe-area-inset-bottom))] outline-none md:p-6"
           >
-            <div key={routeKey} className={`${pageAnimRef.current} flex flex-1 flex-col`}>
-              <Routes>
-                <Route path="/" element={<DashboardPage />} />
-                <Route path="/records" element={<RecordsPage />} />
-                <Route path="/chat" element={<ChatPlaygroundPage />} />
-                <Route path="/logs" element={<ActivityLogsPage />} />
-                <Route path="/components" element={<ComponentsShowcasePage />} />
-                {isAdmin && (
-                  <>
-                    <Route path="/admin/members" element={<MembersPage />} />
-                    <Route path="/admin/settings" element={<SettingsPage />} />
-                    <Route path="/settings" element={<SettingsRedirect />} />
-                  </>
-                )}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </div>
+            <Suspense fallback={<Spinner className="m-auto" aria-label={t('common.loading')} />}>
+              <div key={routeKey} className={`${pageAnimRef.current} flex flex-1 flex-col`}>
+                <Routes>
+                  <Route path="/" element={<DashboardPage />} />
+                  <Route path="/records" element={<RecordsPage />} />
+                  <Route path="/chat" element={<ChatPlaygroundPage />} />
+                  <Route path="/logs" element={<ActivityLogsPage />} />
+                  <Route path="/components" element={<ComponentsShowcasePage />} />
+                  {isAdmin && (
+                    <>
+                      <Route path="/admin/members" element={<MembersPage />} />
+                      <Route path="/admin/settings" element={<SettingsPage />} />
+                      <Route path="/settings" element={<SettingsRedirect />} />
+                    </>
+                  )}
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </div>
+            </Suspense>
           </main>
           <PageToasterViewport />
         </div>

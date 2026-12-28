@@ -14,6 +14,7 @@ export const enUS: TranslationDict = {
   'common.reset': 'Reset',
   'common.all': 'All',
   'common.loading': 'Loading',
+  'common.pageLoadFailed': 'Could not load this page. Refresh to try again.',
   'common.actions': 'Actions',
   'common.status': 'Status',
   'common.enabled': 'Enabled',

@@ -70,24 +70,24 @@ export function TopBar() {
       <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger className="hidden md:inline-flex" />
         <Separator orientation="vertical" className="hidden h-5 md:block" />
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <span className="text-muted-foreground">{settings.siteName}</span>
+        <Breadcrumb className="min-w-0">
+          <BreadcrumbList className="flex-nowrap">
+            <BreadcrumbItem className="hidden min-w-0 sm:inline-flex">
+              <span className="truncate text-muted-foreground">{settings.siteName}</span>
             </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
+            <BreadcrumbSeparator className="hidden shrink-0 sm:block" />
+            <BreadcrumbItem className="min-w-0">
               {subTitle ? (
-                <span className="text-muted-foreground">{title}</span>
+                <span className="truncate text-muted-foreground">{title}</span>
               ) : (
-                <BreadcrumbPage>{title}</BreadcrumbPage>
+                <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
               )}
             </BreadcrumbItem>
             {subTitle && (
               <>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>{subTitle}</BreadcrumbPage>
+                <BreadcrumbSeparator className="shrink-0" />
+                <BreadcrumbItem className="min-w-0">
+                  <BreadcrumbPage className="truncate">{subTitle}</BreadcrumbPage>
                 </BreadcrumbItem>
               </>
             )}
@@ -95,7 +95,7 @@ export function TopBar() {
         </Breadcrumb>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         <Button
           variant="ghost"
           size="icon"

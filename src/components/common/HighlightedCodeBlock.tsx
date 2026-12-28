@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -28,10 +29,24 @@ export function HighlightedCodeBlock({
   size = 'default',
   className,
 }: HighlightedCodeBlockProps) {
-  const lines = useHighlightedCode(code, language)
+  const blockRef = useRef<HTMLDivElement>(null)
+  const [nearViewport, setNearViewport] = useState(typeof IntersectionObserver === 'undefined')
+  const lines = useHighlightedCode(code, nearViewport ? language : 'text')
+
+  useEffect(() => {
+    const block = blockRef.current
+    if (!block || nearViewport) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      setNearViewport(true)
+    }, { rootMargin: '160px 0px' })
+    observer.observe(block)
+    return () => observer.disconnect()
+  }, [nearViewport])
 
   return (
-    <CodeBlock size={size} className={className}>
+    <CodeBlock ref={blockRef} size={size} className={className}>
       {title && (
         <CodeBlockHeader>
           <CodeBlockTitle>{title}</CodeBlockTitle>
