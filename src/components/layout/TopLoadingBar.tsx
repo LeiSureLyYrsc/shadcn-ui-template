@@ -35,7 +35,7 @@ export function TopLoadingBar() {
       aria-valuenow={Math.round(snapshot.progress)}
       aria-hidden={!snapshot.visible}
       className={cn(
-        'pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden transition-opacity duration-200',
+        'pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden transition-opacity duration-250',
         snapshot.visible ? 'opacity-100' : 'opacity-0',
       )}
     >

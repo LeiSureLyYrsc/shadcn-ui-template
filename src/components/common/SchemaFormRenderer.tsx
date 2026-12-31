@@ -8,6 +8,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { SmoothHeightBox } from '@/components/layout/SmoothHeightBox'
 import { useI18n, type TranslateFn } from '@/i18n'
 import type { FieldHint, SettingsSectionSpec } from '@/types'
 
@@ -50,11 +51,16 @@ function TagListInput({
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {value.map((tag) => (
-            <Badge key={tag} variant="secondary" className="gap-1 font-mono">
-              {tag}
+            <Badge
+              key={tag}
+              variant="secondary"
+              title={tag}
+              className="max-w-40 gap-1 font-mono"
+            >
+              <span className="min-w-0 truncate">{tag}</span>
               <button
                 type="button"
-                className="inline-flex items-center"
+                className="inline-flex shrink-0 items-center"
                 onClick={() => onChange(value.filter((item) => item !== tag))}
                 aria-label={t('common.remove', { item: tag })}
               >
@@ -226,13 +232,15 @@ export function SchemaFormRenderer({
           </TabsTrigger>
         ))}
       </TabsList>
-      {sections.map((sec) => (
-        <TabsContent key={sec.id} value={sec.id}>
-          <FieldGroup>
-            {sec.fields.map((f) => renderField(f, values[f.name], onChange, t))}
-          </FieldGroup>
-        </TabsContent>
-      ))}
+      <SmoothHeightBox clipPadding={false}>
+        {sections.map((sec) => (
+          <TabsContent key={sec.id} value={sec.id}>
+            <FieldGroup>
+              {sec.fields.map((f) => renderField(f, values[f.name], onChange, t))}
+            </FieldGroup>
+          </TabsContent>
+        ))}
+      </SmoothHeightBox>
     </Tabs>
   )
 }

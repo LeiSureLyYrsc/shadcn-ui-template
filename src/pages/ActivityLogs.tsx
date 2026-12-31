@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCwIcon, SearchIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -23,9 +23,12 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Spinner } from '@/components/ui/spinner'
 import { DetailSections } from '@/components/common/DetailSections'
 import { HighlightedCodeBlock } from '@/components/common/HighlightedCodeBlock'
+import { LoadingOverlay } from '@/components/common/LoadingOverlay'
 import { PageHeader } from '@/components/common/PageHeader'
+import { SmoothHeightBox } from '@/components/layout/SmoothHeightBox'
 import { INITIAL_LOGS } from '@/data/mock-data'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
@@ -49,6 +52,41 @@ export function ActivityLogsPage() {
   const [moduleFilter, setModuleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [selected, setSelected] = useState<ActivityLogItem | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshTimerRef = useRef<number | null>(null)
+  const loadingActiveRef = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current)
+      }
+      if (loadingActiveRef.current) {
+        loadingActiveRef.current = false
+        pageLoading.done()
+      }
+    }
+  }, [])
+
+  const handleRefresh = () => {
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current)
+    }
+    if (!loadingActiveRef.current) {
+      loadingActiveRef.current = true
+      pageLoading.start()
+    }
+    setRefreshing(true)
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshTimerRef.current = null
+      setRefreshing(false)
+      if (loadingActiveRef.current) {
+        loadingActiveRef.current = false
+        pageLoading.done()
+      }
+      toast.success(t('logs.refreshed'))
+    }, 450)
+  }
 
   const moduleOptions = useMemo(() => {
     const unique = Array.from(new Set(logs.map((l) => l.module)))
@@ -80,12 +118,14 @@ export function ActivityLogsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              pageLoading.pulse(320)
-              toast.success(t('logs.refreshed'))
-            }}
+            disabled={refreshing}
+            onClick={handleRefresh}
           >
-            <RefreshCwIcon data-icon="inline-start" />
+            {refreshing ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RefreshCwIcon data-icon="inline-start" />
+            )}
             {t('common.refresh')}
           </Button>
         }
@@ -123,6 +163,7 @@ export function ActivityLogsPage() {
             <Combobox
               value={levelFilter}
               searchable={false}
+              active={levelFilter !== 'all'}
               onValueChange={setLevelFilter}
               className="w-36"
               options={[
@@ -134,6 +175,7 @@ export function ActivityLogsPage() {
             />
             <Combobox
               value={moduleFilter}
+              active={moduleFilter !== 'all'}
               onValueChange={setModuleFilter}
               className="w-40"
               options={moduleOptions}
@@ -141,65 +183,73 @@ export function ActivityLogsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {filtered.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t('logs.emptyTitle')}</EmptyTitle>
-                <EmptyDescription>{t('logs.emptyDesc')}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('logs.colTime')}</TableHead>
-                    <TableHead>{t('logs.colLevel')}</TableHead>
-                    <TableHead>{t('logs.colModule')}</TableHead>
-                    <TableHead>{t('logs.colActor')}</TableHead>
-                    <TableHead>{t('logs.colMessage')}</TableHead>
-                    <TableHead className="text-right">{t('logs.colDuration')}</TableHead>
-                    <TableHead>{t('logs.colIp')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((item) => {
-                    const meta = LEVEL_META[item.level]
-                    return (
-                      <TableRow
-                        key={item.id}
-                        className="cursor-pointer"
-                        onClick={() => setSelected(item)}
-                      >
-                        <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(item.createdAt, locale)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={meta.variant}>{t(meta.labelKey)}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col">
-                            <span className="font-mono text-xs">{item.action}</span>
-                            <span className="text-xs text-muted-foreground">{item.module}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{item.actor}</TableCell>
-                        <TableCell className="max-w-72 truncate text-sm">
-                          {item.message}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">
-                          {item.durationMs} ms
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {item.clientIp}
-                        </TableCell>
+          <SmoothHeightBox clipPadding={false}>
+            <LoadingOverlay
+              loading={refreshing}
+              hasData={filtered.length > 0}
+              label={t('common.refreshingData')}
+            >
+              {filtered.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>{t('logs.emptyTitle')}</EmptyTitle>
+                    <EmptyDescription>{t('logs.emptyDesc')}</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t('logs.colTime')}</TableHead>
+                        <TableHead>{t('logs.colLevel')}</TableHead>
+                        <TableHead>{t('logs.colModule')}</TableHead>
+                        <TableHead>{t('logs.colActor')}</TableHead>
+                        <TableHead>{t('logs.colMessage')}</TableHead>
+                        <TableHead className="text-right">{t('logs.colDuration')}</TableHead>
+                        <TableHead>{t('logs.colIp')}</TableHead>
                       </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+                    </TableHeader>
+                    <TableBody>
+                      {filtered.map((item) => {
+                        const meta = LEVEL_META[item.level]
+                        return (
+                          <TableRow
+                            key={item.id}
+                            className="cursor-pointer"
+                            onClick={() => setSelected(item)}
+                          >
+                            <TableCell className="text-xs text-muted-foreground tabular-nums">
+                              {formatDateTime(item.createdAt, locale)}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={meta.variant}>{t(meta.labelKey)}</Badge>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-mono text-xs">{item.action}</span>
+                                <span className="text-xs text-muted-foreground">{item.module}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">{item.actor}</TableCell>
+                            <TableCell className="max-w-72 truncate text-sm">
+                              {item.message}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              {item.durationMs} ms
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {item.clientIp}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </LoadingOverlay>
+          </SmoothHeightBox>
         </CardContent>
       </Card>
 

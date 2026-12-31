@@ -87,8 +87,8 @@ function done() {
       if (!snapshot.active && !snapshot.visible) {
         emit({ visible: false, progress: 0, active: false })
       }
-    }, 220)
-  }, 220)
+    }, 260)
+  }, 560)
 }
 
 function pulse(durationMs = 260) {

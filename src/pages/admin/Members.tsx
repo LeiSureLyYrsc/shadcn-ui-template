@@ -49,6 +49,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { PageHeader } from '@/components/common/PageHeader'
+import { SmoothHeightBox } from '@/components/layout/SmoothHeightBox'
 import { INITIAL_MEMBERS } from '@/data/mock-data'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/lib/format'
@@ -192,6 +193,7 @@ export function MembersPage() {
             <Combobox
               value={roleFilter}
               searchable={false}
+              active={roleFilter !== 'all'}
               onValueChange={setRoleFilter}
               className="w-36"
               options={[
@@ -204,6 +206,7 @@ export function MembersPage() {
             <Combobox
               value={statusFilter}
               searchable={false}
+              active={statusFilter !== 'all'}
               onValueChange={setStatusFilter}
               className="w-36"
               options={[
@@ -215,85 +218,87 @@ export function MembersPage() {
           </div>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('members.colMember')}</TableHead>
-                <TableHead>{t('members.colRole')}</TableHead>
-                <TableHead>{t('members.colTeam')}</TableHead>
-                <TableHead>{t('common.status')}</TableHead>
-                <TableHead>{t('common.enabled')}</TableHead>
-                <TableHead>{t('members.colLastActive')}</TableHead>
-                <TableHead className="text-right">{t('common.actions')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((m) => (
-                <TableRow key={m.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2.5">
-                      <Avatar className="size-8 rounded-lg">
-                        <AvatarFallback className="rounded-lg bg-primary/12 text-xs font-medium text-primary">
-                          {m.username.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate font-medium">{m.username}</span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {m.email || t('user.noEmail')}
-                        </span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={m.role === 'user' ? 'outline' : 'secondary'}>
-                      {t(ROLE_KEYS[m.role])}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-sm">{m.team}</TableCell>
-                  <TableCell>
-                    <Badge variant={m.status === 'active' ? 'success' : 'outline'}>
-                      {m.status === 'active'
-                        ? t('status.memberActive')
-                        : t('status.memberDisabled')}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={m.status === 'active'}
-                      disabled={m.role === 'root'}
-                      onCheckedChange={() => toggleStatus(m)}
-                      aria-label={t('members.toggleAria', { name: m.username })}
-                    />
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground tabular-nums">
-                    {formatDateTime(m.lastActiveAt, locale)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('members.editAria')}
-                        onClick={() => openEdit(m)}
-                      >
-                        <PencilIcon />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('members.deleteAria')}
-                        disabled={m.role === 'root'}
-                        onClick={() => setDeleteTarget(m)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </div>
-                  </TableCell>
+          <SmoothHeightBox clipPadding={false}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('members.colMember')}</TableHead>
+                  <TableHead>{t('members.colRole')}</TableHead>
+                  <TableHead>{t('members.colTeam')}</TableHead>
+                  <TableHead>{t('common.status')}</TableHead>
+                  <TableHead>{t('common.enabled')}</TableHead>
+                  <TableHead>{t('members.colLastActive')}</TableHead>
+                  <TableHead className="text-right">{t('common.actions')}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2.5">
+                        <Avatar className="size-8 rounded-lg">
+                          <AvatarFallback className="bg-primary/12 text-xs font-medium text-primary">
+                            {m.username.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate font-medium">{m.username}</span>
+                          <span className="truncate text-xs text-muted-foreground">
+                            {m.email || t('user.noEmail')}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={m.role === 'user' ? 'outline' : 'secondary'}>
+                        {t(ROLE_KEYS[m.role])}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm">{m.team}</TableCell>
+                    <TableCell>
+                      <Badge variant={m.status === 'active' ? 'success' : 'outline'}>
+                        {m.status === 'active'
+                          ? t('status.memberActive')
+                          : t('status.memberDisabled')}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Switch
+                        checked={m.status === 'active'}
+                        disabled={m.role === 'root'}
+                        onCheckedChange={() => toggleStatus(m)}
+                        aria-label={t('members.toggleAria', { name: m.username })}
+                      />
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground tabular-nums">
+                      {formatDateTime(m.lastActiveAt, locale)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t('members.editAria')}
+                          onClick={() => openEdit(m)}
+                        >
+                          <PencilIcon />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t('members.deleteAria')}
+                          disabled={m.role === 'root'}
+                          onClick={() => setDeleteTarget(m)}
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </SmoothHeightBox>
         </CardContent>
       </Card>
 

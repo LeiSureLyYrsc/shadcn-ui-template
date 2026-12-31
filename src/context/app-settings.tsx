@@ -29,6 +29,8 @@ interface AppSettingsContextValue {
   addWorkspace: (input: { name: string; description: string; isDefault?: boolean }) => WorkspaceCollection
 }
 
+const SETTINGS_SCHEMA_VERSION = 2
+
 const AppSettingsContext = createContext<AppSettingsContextValue | null>(null)
 
 function readJsonStorage<T>(key: string, fallback: T): T {
@@ -54,7 +56,20 @@ function writeJsonStorage(key: string, value: unknown): boolean {
 
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<SiteSettings>(() => {
-    const stored = readJsonStorage<Partial<SiteSettings>>(STORAGE_KEYS.settings, {})
+    const stored = readJsonStorage<Partial<SiteSettings> & { _v?: number }>(
+      STORAGE_KEYS.settings,
+      {},
+    )
+    const rawWallpapers = stored.authWallpapers
+    const storedItems =
+      rawWallpapers?.items && rawWallpapers.items.length > 0
+        ? rawWallpapers.items
+        : DEFAULT_AUTH_WALLPAPERS.items
+    const isLegacyBuiltinDefaultBlur =
+      stored._v !== SETTINGS_SCHEMA_VERSION &&
+      rawWallpapers?.blurStrength === 24 &&
+      storedItems.length === 1 &&
+      storedItems[0].id === DEFAULT_AUTH_WALLPAPERS.items[0].id
     return {
       siteName: stored.siteName || DEFAULT_SITE_SETTINGS.siteName,
       allowRegistration:
@@ -65,11 +80,11 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       locale: stored.locale === 'en-US' ? 'en-US' : stored.locale === 'zh-CN' ? 'zh-CN' : DEFAULT_SITE_SETTINGS.locale,
       authWallpapers: {
         ...DEFAULT_AUTH_WALLPAPERS,
-        ...(stored.authWallpapers ?? {}),
-        items:
-          stored.authWallpapers?.items && stored.authWallpapers.items.length > 0
-            ? stored.authWallpapers.items
-            : DEFAULT_AUTH_WALLPAPERS.items,
+        ...(rawWallpapers ?? {}),
+        items: storedItems,
+        blurStrength: isLegacyBuiltinDefaultBlur
+          ? DEFAULT_AUTH_WALLPAPERS.blurStrength
+          : (rawWallpapers?.blurStrength ?? DEFAULT_AUTH_WALLPAPERS.blurStrength),
       },
     }
   })
@@ -95,7 +110,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   }, [settings.siteName])
 
   const persistSettings = useCallback((next: SiteSettings) => {
-    const ok = writeJsonStorage(STORAGE_KEYS.settings, next)
+    const ok = writeJsonStorage(STORAGE_KEYS.settings, {
+      ...next,
+      _v: SETTINGS_SCHEMA_VERSION,
+    })
     if (!ok) {
       toast.warning('本地存储空间不足，本次壁纸变更仅在当前会话生效。')
     }

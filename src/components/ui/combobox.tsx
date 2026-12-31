@@ -33,6 +33,7 @@ interface ComboboxProps {
   emptyText?: string
   disabled?: boolean
   searchable?: boolean
+  active?: boolean
   className?: string
   contentClassName?: string
 }
@@ -47,6 +48,7 @@ export function Combobox({
   emptyText = '未找到匹配项',
   disabled = false,
   searchable = true,
+  active = false,
   className,
   contentClassName,
 }: ComboboxProps) {
@@ -68,8 +70,10 @@ export function Combobox({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            'w-full justify-between font-normal',
+            'w-full justify-between font-normal aria-expanded:border-ring/60 aria-expanded:bg-accent',
             !selected && 'text-muted-foreground',
+            active &&
+              'border-foreground/30 bg-surface-selected/65 font-medium text-surface-selected-foreground',
             className,
           )}
         >
@@ -109,7 +113,7 @@ export function Combobox({
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate">{opt.label}</span>
                       {opt.description && (
-                        <span className="truncate text-xs text-muted-foreground">
+                        <span className="truncate text-xs text-muted-foreground group-data-[checked=true]/command-item:text-foreground/75">
                           {opt.description}
                         </span>
                       )}

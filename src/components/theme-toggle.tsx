@@ -229,12 +229,13 @@ export function ThemeToggle() {
                 onClick={(e) => handleSelectOption(e, option.value)}
                 className={cn(
                   'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground',
-                  isActive && 'bg-accent font-medium text-accent-foreground',
+                  isActive &&
+                    'bg-surface-selected font-medium text-surface-selected-foreground',
                 )}
               >
                 <Icon className="size-4 shrink-0" />
                 <span className="flex-1 whitespace-nowrap">{t(option.labelKey)}</span>
-                {isActive && <CheckIcon className="size-3.5 shrink-0 text-info" />}
+                {isActive && <CheckIcon className="size-3.5 shrink-0 text-primary" />}
               </button>
             )
           })}

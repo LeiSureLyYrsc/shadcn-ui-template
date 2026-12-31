@@ -142,7 +142,7 @@ export function ChatPlaygroundPage() {
   }
 
   return (
-    <div className="flex h-[calc(100svh-12rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100svh-6.5rem)]">
+    <div className="flex h-[calc(100svh-10.5rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100svh-6.5rem)]">
       <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
         <CardHeader className="gap-0 border-b p-0">
           <CardTitle className="sr-only">{t('chat.title')}</CardTitle>

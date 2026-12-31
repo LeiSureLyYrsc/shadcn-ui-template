@@ -1,7 +1,21 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { FolderIcon, Layers3Icon, PlusIcon } from 'lucide-react'
+import { ChevronRightIcon, FolderIcon, Layers3Icon, PlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Sidebar,
   SidebarContent,
@@ -15,6 +29,9 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
   SidebarSeparator,
   useSidebar,
@@ -33,14 +50,15 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { SidebarRepoLink } from '@/components/layout/SidebarRepoLink'
 import { ChangePasswordSheet, SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
-import { NAV_GROUPS } from '@/config'
+import { NAV_GROUPS, resolveActiveSubPageHash } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
 import { useI18n } from '@/i18n'
+import { cn } from '@/lib/utils'
 import { useTransitionNavigate } from '@/lib/view-transition'
 
 export function AppSidebar() {
-  const { isMobile } = useSidebar()
+  const { isMobile, state } = useSidebar()
   const location = useLocation()
   const { user } = useAuth()
   const { settings, workspaces, addWorkspace } = useAppSettings()
@@ -49,6 +67,44 @@ export function AppSidebar() {
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', isDefault: false })
+
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (item.collapsible && item.subPages?.length) {
+          const matched = item.end
+            ? location.pathname === item.to
+            : location.pathname === item.to ||
+              location.pathname.startsWith(`${item.to}/`)
+          if (matched) initial[item.to] = true
+        }
+      }
+    }
+    return initial
+  })
+
+  useEffect(() => {
+    setOpenMenus((prev) => {
+      let changed = false
+      const next = { ...prev }
+      for (const group of NAV_GROUPS) {
+        for (const item of group.items) {
+          if (item.collapsible && item.subPages?.length) {
+            const matched = item.end
+              ? location.pathname === item.to
+              : location.pathname === item.to ||
+                location.pathname.startsWith(`${item.to}/`)
+            if (matched && !prev[item.to]) {
+              next[item.to] = true
+              changed = true
+            }
+          }
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [location.pathname])
 
   const isAdmin = user?.role === 'admin' || user?.role === 'root'
   const currentWorkspaceId = new URLSearchParams(location.search).get('workspace')
@@ -67,7 +123,7 @@ export function AppSidebar() {
     ) {
       return
     }
-    if (`${location.pathname}${location.search}` === to) {
+    if (`${location.pathname}${location.search}${location.hash}` === to) {
       return
     }
     e.preventDefault()
@@ -125,6 +181,115 @@ export function AppSidebar() {
                       ? location.pathname === item.to
                       : location.pathname === item.to ||
                         location.pathname.startsWith(`${item.to}/`)
+
+                    if (item.collapsible && item.subPages?.length) {
+                      const activeSubHash = resolveActiveSubPageHash(
+                        item,
+                        location.pathname,
+                        location.hash,
+                      )
+                      const isOpen = Boolean(openMenus[item.to])
+
+                      if (state === 'collapsed') {
+                        return (
+                          <SidebarMenuItem key={item.to}>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <SidebarMenuButton
+                                  isActive={active}
+                                  className="transition-colors duration-150"
+                                  aria-label={label}
+                                >
+                                  <item.icon />
+                                  <span className="truncate">{label}</span>
+                                </SidebarMenuButton>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                side="right"
+                                align="start"
+                                sideOffset={8}
+                                className="min-w-44"
+                              >
+                                <DropdownMenuLabel>{label}</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuGroup>
+                                  {item.subPages.map((sub) => {
+                                    const subTarget = `${item.to}#${sub.hash}`
+                                    const isSubActive = activeSubHash === sub.hash
+                                    return (
+                                      <DropdownMenuItem
+                                        key={subTarget}
+                                        className={cn(
+                                          isSubActive &&
+                                            'bg-surface-selected font-medium text-surface-selected-foreground',
+                                        )}
+                                        onSelect={() => transitionNavigate(subTarget)}
+                                      >
+                                        <span className="truncate">{t(sub.labelKey)}</span>
+                                      </DropdownMenuItem>
+                                    )
+                                  })}
+                                </DropdownMenuGroup>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </SidebarMenuItem>
+                        )
+                      }
+
+                      return (
+                        <Collapsible
+                          key={item.to}
+                          asChild
+                          open={isOpen}
+                          onOpenChange={(nextOpen) =>
+                            setOpenMenus((prev) => ({ ...prev, [item.to]: nextOpen }))
+                          }
+                          className="group/collapsible"
+                        >
+                          <SidebarMenuItem>
+                            <CollapsibleTrigger asChild>
+                              <SidebarMenuButton
+                                isActive={active && !isOpen}
+                                tooltip={label}
+                                className={cn(
+                                  'transition-colors duration-150',
+                                  active &&
+                                    isOpen &&
+                                    'font-medium text-sidebar-accent-foreground',
+                                )}
+                              >
+                                <item.icon />
+                                <span className="truncate transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:-translate-x-1.5 group-data-[collapsible=icon]:opacity-0">
+                                  {label}
+                                </span>
+                                <ChevronRightIcon className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 group-data-[collapsible=icon]:hidden" />
+                              </SidebarMenuButton>
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="app-collapsible-content">
+                              <SidebarMenuSub>
+                                {item.subPages.map((sub) => {
+                                  const subTarget = `${item.to}#${sub.hash}`
+                                  const isSubActive = activeSubHash === sub.hash
+                                  return (
+                                    <SidebarMenuSubItem key={subTarget}>
+                                      <SidebarMenuSubButton asChild isActive={isSubActive}>
+                                        <NavLink
+                                          to={subTarget}
+                                          onClick={(e) => handleNavClick(e, subTarget)}
+                                        >
+                                          <span>{t(sub.labelKey)}</span>
+                                        </NavLink>
+                                      </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                  )
+                                })}
+                              </SidebarMenuSub>
+                            </CollapsibleContent>
+                          </SidebarMenuItem>
+                        </Collapsible>
+                      )
+                    }
+
                     return (
                       <SidebarMenuItem key={item.to}>
                         <SidebarMenuButton

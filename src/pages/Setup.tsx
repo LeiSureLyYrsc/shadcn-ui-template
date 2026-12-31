@@ -51,11 +51,10 @@ export function SetupPage() {
   return (
     <AuthStage wallpapers={settings.authWallpapers}>
       <div className="flex flex-col gap-6">
-        <div className="flex flex-col items-center gap-1.5 text-center">
+        <div className="flex flex-col items-center text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
             {t('auth.setupTitle', { name: settings.siteName })}
           </h1>
-          <p className="text-sm text-muted-foreground">{t('auth.setupDesc')}</p>
         </div>
 
         <Alert variant="info">

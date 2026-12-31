@@ -12,40 +12,30 @@ import { cn } from '@/lib/utils'
 import type { AuthWallpapersConfig } from '@/types'
 
 const LTR_BLUR_LAYERS = [
-  { factor: 0.18, mask: 'linear-gradient(to right, transparent 4%, black 28%)' },
-  { factor: 0.44, mask: 'linear-gradient(to right, transparent 16%, black 42%)' },
-  { factor: 0.74, mask: 'linear-gradient(to right, transparent 28%, black 54%)' },
-  { factor: 1.0, mask: 'linear-gradient(to right, transparent 40%, black 66%)' },
-] as const
-
-const RADIAL_BLUR_LAYERS = [
-  { factor: 0.22, mask: 'radial-gradient(ellipse 92% 84% at 50% 50%, black 42%, transparent 98%)' },
-  { factor: 0.5, mask: 'radial-gradient(ellipse 78% 68% at 50% 50%, black 32%, transparent 82%)' },
-  { factor: 0.8, mask: 'radial-gradient(ellipse 64% 54% at 50% 50%, black 22%, transparent 66%)' },
-  { factor: 1.0, mask: 'radial-gradient(ellipse 52% 44% at 50% 50%, black 14%, transparent 52%)' },
+  { factor: 0.18, mask: 'linear-gradient(to right, transparent 28%, black 52%)' },
+  { factor: 0.44, mask: 'linear-gradient(to right, transparent 42%, black 66%)' },
+  { factor: 0.74, mask: 'linear-gradient(to right, transparent 56%, black 80%)' },
+  { factor: 1.0, mask: 'linear-gradient(to right, transparent 70%, black 94%)' },
 ] as const
 
 interface WallpaperBackdropProps {
   config?: AuthWallpapersConfig | null
   interactive?: boolean
   activeIndexOverride?: number
-  blurMode?: 'responsive' | 'ltr' | 'radial'
+  blurMode?: 'ltr' | 'none'
   className?: string
 }
 
 function BlurredImageStack({
   src,
   blurStrength,
-  variant,
 }: {
   src: string
   blurStrength: number
-  variant: 'ltr' | 'radial'
 }) {
-  const layers = variant === 'ltr' ? LTR_BLUR_LAYERS : RADIAL_BLUR_LAYERS
   return (
     <>
-      {layers.map((layer, idx) => {
+      {LTR_BLUR_LAYERS.map((layer, idx) => {
         const px = Math.max(0.5, +(blurStrength * layer.factor).toFixed(2))
         const style: CSSProperties = {
           filter: `blur(${px}px)`,
@@ -54,7 +44,7 @@ function BlurredImageStack({
         }
         return (
           <img
-            key={`${variant}-${idx}`}
+            key={`ltr-${idx}`}
             src={src}
             alt=""
             aria-hidden="true"
@@ -73,7 +63,7 @@ export function WallpaperBackdrop({
   config,
   interactive = false,
   activeIndexOverride,
-  blurMode = 'responsive',
+  blurMode = 'ltr',
   className,
 }: WallpaperBackdropProps) {
   const { t } = useI18n()
@@ -84,7 +74,7 @@ export function WallpaperBackdrop({
   const rotationEnabled = config?.rotationEnabled ?? true
   const intervalSeconds = Math.max(3, Math.min(300, config?.intervalSeconds ?? 8))
   const order = config?.order ?? 'sequential'
-  const blurStrength = Math.max(0, Math.min(48, config?.blurStrength ?? 24))
+  const blurStrength = Math.max(0, Math.min(48, config?.blurStrength ?? 6))
 
   const [internalIndex, setInternalIndex] = useState(0)
   const [paused, setPaused] = useState(false)
@@ -165,20 +155,10 @@ export function WallpaperBackdrop({
               className="pointer-events-none absolute inset-0 size-full object-cover object-center"
             />
 
-            {/* Progressive Gaussian blur stacks (inline styles bypass LightningCSS stripping) */}
-            {blurStrength > 0 &&
-              (blurMode === 'responsive' ? (
-                <>
-                  <div className="pointer-events-none absolute inset-0 hidden lg:block">
-                    <BlurredImageStack src={src} blurStrength={blurStrength} variant="ltr" />
-                  </div>
-                  <div className="pointer-events-none absolute inset-0 lg:hidden">
-                    <BlurredImageStack src={src} blurStrength={blurStrength} variant="radial" />
-                  </div>
-                </>
-              ) : (
-                <BlurredImageStack src={src} blurStrength={blurStrength} variant={blurMode} />
-              ))}
+            {/* Progressive desktop L->R Gaussian blur stack (inline styles bypass LightningCSS stripping) */}
+            {blurStrength > 0 && blurMode === 'ltr' && (
+              <BlurredImageStack src={src} blurStrength={blurStrength} />
+            )}
           </div>
         )
       })}

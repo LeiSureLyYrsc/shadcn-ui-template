@@ -5,7 +5,6 @@ import {
   EyeOffIcon,
   LogInIcon,
   LogOutIcon,
-  SettingsIcon,
   ShieldIcon,
   SparklesIcon,
   UserCogIcon,
@@ -173,14 +172,6 @@ export function SidebarUserMenu({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              {isAdmin && (
-                <DropdownMenuItem
-                  onSelect={selectAction(() => transitionNavigate('/admin/settings'))}
-                >
-                  <SettingsIcon />
-                  {t('user.settings')}
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem onSelect={selectAction(onChangePassword)}>
                 <ShieldIcon />
                 {t('user.changePassword')}

@@ -50,7 +50,7 @@ export function TaskProgressToastCard({
     translate(locale, key, vars)
 
   return (
-    <div className="flex w-[340px] max-w-full flex-col gap-2.5 rounded-lg border bg-popover p-3.5 text-popover-foreground shadow-lg">
+    <div className="flex w-full flex-col gap-2.5 rounded-(--border-radius,var(--radius)) border bg-popover p-3.5 text-popover-foreground shadow-md">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
           {task.status === 'running' ? (

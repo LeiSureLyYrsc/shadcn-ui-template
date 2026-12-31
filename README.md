@@ -10,11 +10,12 @@
 - **三模式主题切换器**：[ThemeToggle](src/components/theme-toggle.tsx) 支持鼠标悬停或键盘聚焦展开「亮色 / 暗色 / 跟随系统」三项图标菜单，单击图标按钮按 `亮色 → 暗色 → 跟随系统` 顺位切换，并保留 View Transitions 圆形扩散动画。
 - **全局可点击光标反馈**：所有按钮、菜单项、开关、标签页、下拉选项与链接默认具备 `cursor: pointer` 与轻按缩放反馈（禁用态显示 `cursor: not-allowed`）。
 - **流式分辨率缩放**：在 `src/index.css` 中对 `html` 使用 `clamp()` 响应式根字号，配合 Tailwind v4 的 `rem` 体系在手机、笔记本、1080p 与 2K/4K 屏幕间平滑等比缩放。
-- **移动端高斯模糊悬浮底栏 + 底部上拉菜单**：[MobileBottomNav.tsx](src/components/layout/MobileBottomNav.tsx) 采用分体式设计（`h-16` 左侧毛玻璃胶囊动态显示 3~4 个高频短标题入口，右侧等高椭圆「菜单」按钮永远常驻）；点击菜单按钮从底部上拉展开复用侧边栏结构（`SidebarMenu` + `SidebarUserMenu`）的完整菜单。
-- **页面内 Toast 与进度卡片**：两者均限定在页面内容区域内（顶部位置自动落在 `TopBar` 下方，手机端自动避让底部悬浮栏），支持六宫格位置配置，Toast 内置右上角关闭按钮且层级始终高于进度卡片。
-- **渐进高斯模糊认证舞台**：`AuthStage` + `WallpaperBackdrop` 通过多层内联 `filter: blur(...)` + `mask-image` 实现桌面端左→右、移动端外→里渐深模糊，内置多图轮换与实时配置面板。
+- **移动端扁平化悬浮底栏 + 底部上拉菜单**：[MobileBottomNav.tsx](src/components/layout/MobileBottomNav.tsx) 采用扁平轻量分体式胶囊（`h-14` 左侧毛玻璃胶囊动态显示 3~4 个高频短标题入口，右侧等高椭圆「菜单」按钮永远常驻），文字单行不挤压；点击或拖拽至菜单按钮从底部上拉展开复用侧边栏结构（含可展开子级）的完整菜单。
+- **页面内 Toast 与同宽进度卡片**：后台任务进度合并至 Sonner 通道并限定在页面内容区域内（顶部位置自动落在 `TopBar` 下方，手机端自动避让底部悬浮栏），自定义进度卡片与标准 Toast 严格同宽（桌面 `356px` / 手机 `100%`），内置右上角关闭按钮。
+- **渐进高斯模糊认证舞台**：`AuthStage` + `WallpaperBackdrop` 仅在桌面端（`>=1024px`）通过多层内联 `filter: blur(...)` + `mask-image` 实现左→右渐深模糊与多图轮换，移动端采用纯净背景色聚焦表单。
 - **即用型通用组合组件**：
-  - `PageHeader` / `StatCard`
+  - `PageHeader` / `StatCard` / `LoadingOverlay`（首次居中转圈 + 刷新半透明遮罩）
+  - `SmoothPageHeight` / `SmoothHeightBox`（页面与卡片高度动态平滑回缩）
   - `HighlightedCodeBlock`（Shiki 按需加载 + 浅/深色双主题 + 行号 + 复制）
   - `MarkdownView`（GFM Markdown + 语义化样式）
   - `SchemaFormRenderer`（JSON Schema 声明式分组表单）

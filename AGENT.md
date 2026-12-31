@@ -18,7 +18,8 @@
 ### 1.2 演示模式（`VITE_AUTH_MODE=demo`）调试技巧
 - **角色切换与权限调试**：点击左下角用户菜单，可直接切换「管理员 / 普通用户」视图，验证 `adminOnly` 菜单与管理路由的可见性。
 - **认证舞台与子路由调试**：从左下角用户菜单或 `⌘K` 命令面板直接访问 `/login`、`/register`、`/recovery`、`/setup`（`/forgot-password` 会重定向至 `/recovery`）；也可直接访问带 Hash 的子页面，例如 `/admin/settings#notice`、`/admin/settings#wallpaper`、`/components#overlays`（`/settings#notice` 会保留 Hash 重定向至 `/admin/settings#notice`，兼容旧别名 `#alerts` 自动规整为 `#notice`）。
-- **加载条与任务进度调试**：路由切换会自动触发顶部 `TopLoadingBar`；在「组件规范 → 弹层与反馈」（`/components#overlays`）页可点击「触发顶部加载条」与「启动任务 Toast」单独调试视觉与状态收敛。
+- **加载条、遮罩与任务进度调试**：路由切换会自动触发顶部 `TopLoadingBar`；在「组件规范 → 弹层与反馈」（`/components#overlays`）页可点击「触发顶部加载条」、「启动进度 Toast」以及「模拟首次加载 / 模拟刷新遮罩」单独调试视觉与状态收敛；在「概览仪表盘」切换时间窗口或点击「操作日志」刷新按钮可观察 `LoadingOverlay` 覆盖效果。
+- **可折叠子级菜单调试**：在桌面侧栏（展开与折叠图标轨模式）与移动端底栏「菜单」抽屉中分别展开/收起「组件规范」「系统设置」，确认 Hash 子页高亮与动画正常、折叠态通过右侧 `DropdownMenu` 弹出子页且不会与 `Tooltip` 冲突。
 - **主题多轮切换调试**：在 `/login` 认证舞台与控制台页面分别连续执行 `亮色 → 暗色 → 亮色 → 暗色` 多轮切换，确认无残余 `view-transition` WAAPI 动画，且左侧壁纸与侧栏不出现黑底或左缘白边裁切。
 - **重置本地状态**：在浏览器 DevTools → Application → Local Storage 中清理 `shadcn-template:settings`、`shadcn-template:workspaces`、`shadcn-template:auth` 即可恢复初始演示数据。
 - **减弱动效调试**：在 DevTools → Rendering 中切换 `Emulate CSS media feature prefers-reduced-motion: reduce`，确认入场动画、按压缩放、滑页与主题扩散动画均能安全降级。
@@ -33,7 +34,11 @@
 - **移动端底栏透镜与胶囊尺寸偏移**：在元素存在缩放动画时，`MobileBottomNav` 应基于 `offsetLeft` / `offsetWidth` 测量静止态胶囊位置与宽度，避免用受 `transform` 影响的 `getBoundingClientRect()` 造成回弹后拉伸或像素偏移。
 - **覆盖层被截断或撕裂**：主题切换期间通过 `html.app-theme-transition * { view-transition-name: none !important; }` 禁用局部命名过渡，不要再给 `<main>` 或局部区域常驻 `view-transition-name`；路由过渡保持在容器内 `.app-page-enter`（桌面端与非底栏页面轻微上浮淡入，`<768px` 底栏标签页切换按顺序使用 `.app-page-slide-from-right` / `.app-page-slide-from-left` 水平滑动，`fill-mode: backwards`，`<main>` 保持 `overflow-x-clip`）。
 - **头像菜单连续点击按压反馈与抖动**：`SidebarUserMenu` 将 `app-tap-press` 动画挂在触发按钮内层 `<span>` 上（保持 Radix Popper 锚点 `<button>` `0px` 位移），并在 `onPointerDown` 与 `DropdownMenuContent` 的 `onPointerDownOutside` 命中触发器区域时重触发；展开方向由 `.app-user-menu-content[data-side="top"|"right"]` 对称关键帧驱动。
-- **壁纸渐模糊失效**：`WallpaperBackdrop.tsx` 依赖多层 `<img>` 的内联 `filter: blur(...)` + `maskImage` / `WebkitMaskImage`，切勿改成 `backdrop-filter + mask-image`。
+- **头像超椭圆套圆形问题**：`src/components/ui/avatar.tsx` 的 `after:` 边框伪元素、`AvatarImage` 与 `AvatarFallback` 必须使用 `rounded-[inherit]` 而非硬编码 `rounded-full`；这样业务端传 `<Avatar className="size-8 rounded-lg">` 时外框与内底才会严格同圆角，不会出现方圆叠加。
+- **自定义 Toast 与标准 Toast 宽度不一致**：`toast.custom()` 渲染的节点（如 `TaskProgressToastCard`）带 `data-styled="false"`，不会自动吃 Sonner 的默认宽度；必须在 `src/index.css` 保持 `[data-sonner-toaster] [data-sonner-toast] { width: var(--width); }`，且自定义卡片根节点使用 `w-full`（移动端 `100%`），严禁写死 `w-[340px]`。
+- **页面高度动态回缩失效**：`SmoothPageHeight`（`src/components/layout/SmoothPageHeight.tsx`）的内层包裹节点**严禁**添加 `flex-1`，否则会随外层 `min-height` 一起拉伸而无法测量真实变矮后的内容高度；`SmoothHeightBox` 在水平宽度变化时必须跳过高度动画并立即释放 `height: auto`，避免窗口缩放抖动或裁切焦点环/阴影。
+- **壁纸渐模糊失效（仅桌面端）**：`WallpaperBackdrop.tsx` 依赖多层 `<img>` 的内联 `filter: blur(...)` + `maskImage` / `WebkitMaskImage`，切勿改成 `backdrop-filter + mask-image`；移动端（`<1024px`）`AuthStage` 直接使用纯 `bg-background` 不挂载壁纸与模糊层。
+- **Tailwind v4 `translate-*` 过渡失效**：Tailwind CSS v4 将 `translate-*` / `scale-*` / `rotate-*` 编译为独立 CSS 属性（`translate` / `scale` / `rotate`）而非 `transform`，因此给这些工具类配 `transition-[transform,opacity]` 不会触发位移动画；必须改用 `transition-[translate,opacity]` 或直接通过 `@keyframes`（`transform: translate3d(...)`）驱动。
 - **毛玻璃在生产构建中失效（LightningCSS）**：自定义 CSS 中禁止把标准 `backdrop-filter` 写在 `-webkit-backdrop-filter` 前面（会被 LightningCSS 移除）；推荐直接把 Tailwind 的 `backdrop-blur-*` 工具类写在元素上，或保证 `-webkit-backdrop-filter` 在前。
 - **抽屉被压窄、关闭跳变或滚动异常**：右侧 `SheetContent` 使用 `size="md" | "lg" | "xl"`，不要添加 `sm:max-w-sm/md/lg`；动态切换 `size` 的受控抽屉需将 `open` 与 `size` 拆成两个独立状态（关闭时不要把 `size` 置空回退到 `lg`），避免收起动画期间宽度突跳；滚动内容区使用 `min-h-0 flex-1 overflow-y-auto`。
 - **主题按钮菜单收起过快**：`ThemeToggle` 通过 `hovered || focused` 双状态控制，聚焦或点击切换后菜单保持常驻，直至焦点离开组件、点击外部或按下 `Escape`。
@@ -47,8 +52,8 @@
 - `src/hooks/use-hash-tab.ts`：页面级 URL Hash 子页同步 Hook（支持别名规范化与历史记录同步）。
 - `src/i18n/`：`zh-CN.ts` / `en-US.ts` 双语字典与 `I18nProvider` / `useI18n()` 上下文，两套字典键必须严格对齐。
 - `src/components/ui/`：基础原语（`radix-nova`、`lucide`），不要随意覆盖已定制的 `sidebar.tsx`、`sheet.tsx` 与 `switch.tsx`；新增组件优先使用 `pnpm dlx shadcn@latest add <component>`。
-- `src/components/layout/`：应用外壳、侧边栏、顶栏、顶部加载条、用户菜单、认证舞台、`SmoothHeightBox`、壁纸背景与移动端液态玻璃底栏。
-- `src/components/common/`：跨页面通用组合组件（`PageHeader`、`StatCard`、`HighlightedCodeBlock`、`MarkdownView`、`SchemaFormRenderer`、`DetailSections`）。
+- `src/components/layout/`：应用外壳、侧边栏、顶栏、顶部加载条、用户菜单、认证舞台、`SmoothHeightBox`、`SmoothPageHeight`、壁纸背景与移动端液态玻璃底栏。
+- `src/components/common/`：跨页面通用组合组件（`PageHeader`、`StatCard`、`LoadingOverlay`、`HighlightedCodeBlock`、`MarkdownView`、`SchemaFormRenderer`、`DetailSections`）。
 - `src/pages/`：业务示范页、独立认证页与管理员页面。
 
 ---
@@ -77,27 +82,76 @@
 
 ### 4.1 信息层级与认证舞台
 - **简洁标题层级**：侧边栏顶部仅展示产品图标 + 站点名，不放副标题；顶栏不放「系统正常」等常驻状态徽章；各页面 `PageHeader` 仅保留主标题与右侧操作区，不放主标题下副标题。
-- **认证舞台（`AuthStage`）**：桌面端保持右侧半屏无边框表单布局，产品标识（图标在上、产品名在下）居中置于表单上方，整体内容锚定偏上（`pt-[9vh] sm:pt-[10vh] lg:pt-[10vh]`）；背景全屏壁纸自左向右渐强高斯模糊，`.app-auth-veil` 提前完成白/黑渐变扩散避免波及输入区；表单区域使用 `SmoothHeightBox`（带 `-m-2` / `p-2` 防焦点环裁剪）包覆登录、注册与密码找回面板，并支持 Passkey 与社交账号快捷登录入口。
+- **认证舞台（`AuthStage`）**：桌面端（`>=1024px`）保持右侧半屏无边框表单布局，默认壁纸使用 `6px` 渐进高斯模糊（`DEFAULT_AUTH_WALLPAPERS.blurStrength = 6`），限定在左侧 `64%` 舞台容器（`AuthStage.tsx`）内配合 `LTR_BLUR_LAYERS`（`28%..94%`）保持人物主体清晰并在右侧柔和过渡至 `.app-auth-veil`；**移动端（`<1024px`）不渲染壁纸与高斯模糊层，直接使用纯 `bg-background` 聚焦表单**。表单顶部品牌区仅保留居中产品图标（不重复堆叠纯文本站点名），`Login` / `Register` / `Recovery` / `Setup` 均不放 `<h1>` 下副标题，统一采用响应式光学垂直锚点（`pt-[clamp(4.5rem,14svh,7.75rem)] lg:pt-[clamp(5rem,17svh,10.5rem)]`）；`Login` / `Register` / `Recovery` 采用**双层全字段对向平移动效**（所有字段一视同仁渲染独立面板，旧面板按 `--field-idx` 阶梯平移至 `±108%` 完全消失的同时，新面板从对向 `∓108%` 交错滑入；退出层 `role === 'exit'` 强制加 `exit-` ID 前缀、`disabled`、`tabIndex={-1}` 与 `aria-hidden` 防止重名冲突），标题中 `登录到`/`注册` 动词独立在裁剪容器内纵向平移并平滑重居中站点名，外部 `SmoothHeightBox` 通过 `transitionKey` 隔离高度过渡。
 
 ### 4.2 壳层、底栏、反馈与国际化
-- **侧栏选中与聚焦区分**：`--sidebar-active` 负责选中态（比 `--sidebar-accent` 更深），`hover` / `focus-visible` 保持 `--sidebar-accent`；`SidebarMenu` 使用 `gap-1` 防止相邻选中项与聚焦项背景色重合。
-- **移动端液态玻璃悬浮底栏（`MobileBottomNav`）**：高度 `h-[4.75rem] min-h-[68px]`，主胶囊带 `backdrop-blur-2xl backdrop-saturate-150` 毛玻璃与椭圆状常驻「菜单」按钮；支持长按（`180ms` 或横向滑动 `≥10px`）唤起 `app-glass-lens` 折射透镜拖拽切换页面，拖至「菜单」松手时透镜弹性回弹并展开复用桌面侧边栏原语的 `side="bottom"` 上拉菜单；底栏导航项与溢出策略在 `src/config.ts` 的 `shortLabelKey` / `mobilePin` / `APP_CONFIG.mobileNav` 中配置。
-- **统一 Toast 与任务进度通道**：后台任务进度合并至 Sonner Toast（`toast.custom()` 原地更新，`src/context/task-progress.tsx`），共用 `settings.toastPosition` 六宫格位置配置；`PageToasterViewport`（`z-60`）渲染在内容区 `grid` 内（`sticky top-14`），绝不遮挡侧栏与顶栏，手机端底部自动避开悬浮底栏，所有 Toast 右上角提供关闭按钮。
+- **侧栏可展开子级与去重**：`--sidebar-active` 负责选中态（比 `--sidebar-accent` 更深），`hover` / `focus-visible` 保持 `--sidebar-accent`；`SidebarMenu` 使用 `gap-1` 防止相邻选中项与聚焦项背景色重合。具备子页面的菜单在 `src/config.ts` 中设置 `collapsible: true` 即可自动渲染 `Collapsible` + `SidebarMenuSub`（子级高亮统一使用 `--sidebar-active`）；侧栏折叠为图标轨时自动回退为右侧 `DropdownMenu` 子菜单（不要在 `DropdownMenuTrigger` 内嵌套 `TooltipTrigger`）。严禁在 `SidebarUserMenu` 中重复放置已在主侧栏展示的「系统设置」等菜单入口。
+- **移动端扁平化悬浮底栏与上拉菜单手势（`MobileBottomNav`）**：采用轻量扁平磨砂胶囊（`h-14 min-h-[56px]`，`p-1`，无厚重高光立体阴影），文字保持 `whitespace-nowrap` 单行不挤压、不换行，左侧主胶囊与右侧常驻「菜单」按钮等高对齐；支持长按（`180ms` 或横向滑动 `≥10px`）唤起 `app-glass-lens` 折射透镜拖拽切换页面，拖至「菜单」松手时透镜弹性回弹并展开复用桌面侧边栏原语（含可展开子级）的 `side="bottom"` 上拉菜单；上拉菜单支持垂直拖拽手势——向下拉超过阈值或快速下滑可顺滑收起消失（通过 `dismissedByDrag` 附加 `data-closed:animate-none!` 避免关闭动画闪烁），向上拉受渐近阻尼限制最多微抬 `32px` 并在松手后弹性回弹归位（`after:top-full` 底裙遮挡底部缝隙），滚动列表区仅在顶/底边界时接管拖拽以免干扰原生滚动；底栏导航项与溢出策略在 `src/config.ts` 的 `shortLabelKey` / `mobilePin` / `APP_CONFIG.mobileNav` 中配置。
+- **统一 Toast 与任务进度宽度**：后台任务进度合并至 Sonner Toast（`toast.custom()` 原地更新，`src/context/task-progress.tsx`），共用 `settings.toastPosition` 六宫格位置配置；自定义任务卡片根节点必须使用 `w-full` 并通过全局 CSS 与标准 Toast 保持完全同宽（桌面 `356px`、手机 `100%`）；`PageToasterViewport`（`z-60`）渲染在内容区 `grid` 内（`sticky top-14`），绝不遮挡侧栏与顶栏，手机端底部自动避开悬浮底栏，所有 Toast 右上角提供关闭按钮。
+- **页面高度动态回缩**：`ConsoleLayout` 统一使用 `SmoothPageHeight` 包裹路由内容，在路由切换、列表筛选或记录删除导致页面变矮时平滑回缩高度并同步收拢滚动位置（监听 `wheel`/`touchstart` 允许用户随时接管滚动）；卡片内动态表格、标签页切换使用 `<SmoothHeightBox clipPadding={false}>`，表单卡片可保留默认 `clipPadding={true}` 防止焦点环被裁切。
 - **开关内联加载态**：`Switch` 支持 `loading` 属性，旋转图标直接渲染在滑块圆点（`Thumb`）内，避免外部插入 Spinner 挤压表格列宽。
 - **国际化（i18n）**：新增任何用户可见文案必须同步写入 `src/i18n/zh-CN.ts` 与 `src/i18n/en-US.ts` 并通过 `useI18n()` 读取，禁止在组件内硬编码业务文案。
 - **演示数据与配置脱敏**：示例配置与 mock 数据严禁写入真实人名、邮箱、IP、Webhook 密钥或凭据，统一使用脱敏占位符（如 `member_01`、`a***n@example.com`）。
 
 ### 4.3 页面骨架与数据展示
 - 标准页面外层统一使用 `flex flex-col gap-6`，顶部使用 `PageHeader`。
-- 列表/管理页推荐组合：顶部 `CardHeader` 筛选工具栏 → 响应式 `overflow-x-auto` `Table` → 右侧 `Sheet` 详情/编辑抽屉 → `AlertDialog` 删除确认 → `Empty` 空状态。
+- 列表/管理页推荐组合：顶部 `CardHeader` 筛选工具栏 → `SmoothHeightBox` + `LoadingOverlay` + 响应式 `overflow-x-auto` `Table` → 右侧 `Sheet` 详情/编辑抽屉 → `AlertDialog` 删除确认 → `Empty` 空状态。
 - KPI、金额、计数、时间戳、延迟与版本号统一添加 `tabular-nums`。
-- 通知统一使用 `sonner`（`toast()`）；加载占位使用 `Skeleton` / `Spinner`；提示框使用 `Alert`；分隔线使用 `Separator`；状态标识使用 `Badge`。
+- 通知统一使用 `sonner`（`toast()`）；加载占位使用 `LoadingOverlay` / `Skeleton` / `Spinner`；提示框使用 `Alert`；分隔线使用 `Separator`；状态标识使用 `Badge`。
 - 对话/消息界面优先复用 `MessageScroller`、`Message`、`Bubble`、`Attachment`、`Marker`、`Trace`。
 
-### 4.4 布局、颜色与交互反馈
+#### 4.3.1 异步数据加载态与防误导空态规范（强制）
+**严禁**仅依赖顶部 `TopLoadingBar` 指示异步请求！页面结构挂载完成但 API 数据尚未返回时，**绝不允许**先渲染空白容器或 `<Empty>`（会让用户误以为“没有数据”）。所有拉取数据的页面与模块必须严格按以下四态互斥渲染：
+
+| 状态条件 | 必选 UI 表现 |
+| --- | --- |
+| 首次加载（`loading && !hasData`） | 使用 `<LoadingOverlay loading hasData={false} />` 显示居中 `Spinner` + 状态文案（如「正在加载数据...」），或使用结构对齐的 `<Skeleton>`；**严禁渲染 `<Empty>`** |
+| 已有数据刷新/筛选中（`loading && hasData`） | 使用 `<LoadingOverlay loading hasData />` 在原内容上覆盖半透明模糊遮罩与紧凑转圈胶囊，保留布局不闪烁并禁用穿透点击 |
+| 请求失败（`!loading && error`） | 使用 `<Alert variant="destructive">` 展示错误信息并提供「重试」按钮，**不要吞掉错误伪装成空列表** |
+| 真实空数据（`!loading && !error && items.length === 0`） | 此时才允许渲染 `<Empty>`（可附带「重置筛选」或「新建」操作） |
+
+推荐标准写法：
+```tsx
+<SmoothHeightBox clipPadding={false}>
+  <LoadingOverlay
+    loading={loading}
+    hasData={items.length > 0}
+    label={items.length > 0 ? t('common.refreshingData') : t('common.loadingData')}
+  >
+    {error ? (
+      <Alert variant="destructive">
+        <AlertTitle>{t('common.pageLoadFailed')}</AlertTitle>
+        <AlertDescription className="flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <Button size="sm" variant="outline" onClick={reload}>
+            {t('common.refresh')}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    ) : items.length === 0 ? (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t('records.emptyTitle')}</EmptyTitle>
+          <EmptyDescription>{t('records.emptyDesc')}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    ) : (
+      <Table>{/* ... */}</Table>
+    )}
+  </LoadingOverlay>
+</SmoothHeightBox>
+```
+
+### 4.4 布局、颜色、强调底色与交互反馈
 - **严禁** `space-x-*` / `space-y-*`，统一使用 `flex` + `gap-*` 或 `grid gap-*`。
 - 等宽高元素使用 `size-*`；单行省略使用 `truncate`；条件类名使用 `cn()`。
-- **严禁**原生色板类名（如 `bg-blue-*`、`text-emerald-*`、`text-red-*`）及手写 `dark:bg-*` / `dark:text-*`。基础灰阶与主色严格遵循官方 `shadcn/ui` `neutral` OKLCH 变量；醒目提醒与状态统一使用语义令牌：`destructive`、`success`、`warning`、`info`、`loading-bar` 与 `chart-1..5`（配合 `Badge` / `Alert` 的语义 variant）。
+- **严禁**原生色板类名（如 `bg-blue-*`、`text-emerald-*`、`text-red-*`）及手写 `dark:bg-*` / `dark:text-*`。基础灰阶与主色严格遵循官方 `shadcn/ui` `neutral` OKLCH 变量；醒目提醒与状态统一使用语义令牌：`destructive`、`success`、`warning`、`info` 与 `chart-1..5`（配合 `Badge` / `Alert` 的语义 variant）；顶部加载条 `--loading-bar` 使用反色极简方案（`var(--foreground)`：浅色黑条、暗色白条）并在到达 `100%` 后短暂停留再淡出。
+- **突出/选中元素必须有清晰背景色强调**：
+  - `Toggle` / `ToggleGroup` 激活态使用 `bg-primary text-primary-foreground`（不要用对比度不足的浅灰 `bg-muted`）。
+  - `Combobox` / `CommandItem` 悬停/键盘高亮使用 `bg-accent`，**已选中项**使用语义令牌 `--surface-selected`（`bg-surface-selected text-surface-selected-foreground`）+ 主色勾号；筛选用途的 `Combobox` 在非默认筛选值时传入 `active` 属性高亮触发器底色与边框。
+  - `TabsTrigger` 激活态在亮色下使用 `bg-background` + 描边、在暗色下使用 `bg-surface-selected`；`DropdownMenu` / `Select` 选中项与 `LanguageToggle` / `ThemeToggle` 当前项统一使用 `bg-surface-selected`。
+  - 侧边栏一级/子级当前项统一使用 `--sidebar-active`。
+- **标签文本固定最大宽度与防挤压**：`Badge` 内置 `min-w-0 max-w-40`；纯文本标签自动通过内层 `<span className="min-w-0 truncate">` 截断并填充 `title` 悬浮显示全文；若需自定义复合内容（如带关闭按钮的 `TagListInput`），必须显式给文本包裹 `<span className="min-w-0 truncate">` 并给图标/关闭按钮添加 `shrink-0`。
 - 所有可点击控件默认保持 `cursor: pointer`（禁用态 `cursor: not-allowed`）与轻按缩放（`scale: 0.98`）；自定义 `ui` 条目（如 `CommandItem`、`DropdownMenuItem`、`SelectItem`）保持 `cursor-pointer`。
 
 ### 4.5 表单、选择器、弹层与图标

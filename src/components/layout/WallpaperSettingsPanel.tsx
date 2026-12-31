@@ -30,7 +30,6 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Combobox } from '@/components/ui/combobox'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { WallpaperBackdrop } from '@/components/layout/WallpaperBackdrop'
 import { DEFAULT_AUTH_WALLPAPERS } from '@/config'
 import { useAppSettings } from '@/context/app-settings'
@@ -78,7 +77,6 @@ export function WallpaperSettingsPanel({
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [previewIndex, setPreviewIndex] = useState(0)
-  const [previewMode, setPreviewMode] = useState<'ltr' | 'radial'>('ltr')
   const [newUrl, setNewUrl] = useState('')
   const [newLabel, setNewLabel] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -225,23 +223,14 @@ export function WallpaperSettingsPanel({
         {/* Live preview */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <ToggleGroup
-              type="single"
-              size="sm"
-              variant="outline"
-              value={previewMode}
-              onValueChange={(v) => v && setPreviewMode(v as 'ltr' | 'radial')}
-            >
-              <ToggleGroupItem value="ltr">{t('wp.previewLtr')}</ToggleGroupItem>
-              <ToggleGroupItem value="radial">{t('wp.previewRadial')}</ToggleGroupItem>
-            </ToggleGroup>
+            <span>{t('wp.previewDesktop')}</span>
             <span className="tabular-nums">{t('wp.blurLabel', { px: config.blurStrength })}</span>
           </div>
           <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
             <WallpaperBackdrop
               config={config}
               activeIndexOverride={previewIndex}
-              blurMode={previewMode}
+              blurMode="ltr"
               className="size-full"
             />
           </div>
@@ -318,7 +307,9 @@ export function WallpaperSettingsPanel({
                   key={`${item.id}-${idx}`}
                   className={cn(
                     'flex items-center gap-3 rounded-lg border p-2 transition-colors',
-                    selected ? 'border-primary/50 bg-accent/40' : 'border-border',
+                    selected
+                      ? 'border-primary/60 bg-surface-selected/75 ring-1 ring-primary/20'
+                      : 'border-border',
                   )}
                 >
                   <img
@@ -457,7 +448,7 @@ export function WallpaperSettingsPanel({
               step={1}
               value={[config.blurStrength]}
               onValueChange={(vals) =>
-                setConfig((prev) => ({ ...prev, blurStrength: vals[0] ?? 24 }))
+                setConfig((prev) => ({ ...prev, blurStrength: vals[0] ?? 6 }))
               }
             />
             <FieldDescription>{t('wp.blurDesc')}</FieldDescription>

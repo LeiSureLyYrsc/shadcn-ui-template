@@ -13,6 +13,7 @@ import { TaskProgressProvider } from '@/context/task-progress'
 import { I18nProvider, useI18n } from '@/i18n'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
+import { SmoothPageHeight } from '@/components/layout/SmoothPageHeight'
 import { TopBar } from '@/components/layout/TopBar'
 import { TopLoadingBar } from '@/components/layout/TopLoadingBar'
 import { LoginPage } from '@/pages/Login'
@@ -162,27 +163,35 @@ function ConsoleLayout() {
           <main
             data-page-focus
             tabIndex={-1}
-            className="relative z-0 col-start-1 row-start-1 flex min-w-0 flex-col overflow-x-clip p-4 pb-[calc(7.25rem+env(safe-area-inset-bottom))] outline-none md:p-6"
+            className="relative z-0 col-start-1 row-start-1 flex min-w-0 flex-col overflow-x-clip p-4 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none md:p-6"
           >
-            <Suspense fallback={<Spinner className="m-auto" aria-label={t('common.loading')} />}>
-              <div key={routeKey} className={`${pageAnimRef.current} flex flex-1 flex-col`}>
-                <Routes>
-                  <Route path="/" element={<DashboardPage />} />
-                  <Route path="/records" element={<RecordsPage />} />
-                  <Route path="/chat" element={<ChatPlaygroundPage />} />
-                  <Route path="/logs" element={<ActivityLogsPage />} />
-                  <Route path="/components" element={<ComponentsShowcasePage />} />
-                  {isAdmin && (
-                    <>
-                      <Route path="/admin/members" element={<MembersPage />} />
-                      <Route path="/admin/settings" element={<SettingsPage />} />
-                      <Route path="/settings" element={<SettingsRedirect />} />
-                    </>
-                  )}
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </div>
-            </Suspense>
+            <SmoothPageHeight routeKey={routeKey}>
+              <Suspense
+                fallback={
+                  <div className="flex min-h-[40svh] items-center justify-center">
+                    <Spinner aria-label={t('common.loading')} />
+                  </div>
+                }
+              >
+                <div key={routeKey} className={`${pageAnimRef.current} flex flex-col`}>
+                  <Routes>
+                    <Route path="/" element={<DashboardPage />} />
+                    <Route path="/records" element={<RecordsPage />} />
+                    <Route path="/chat" element={<ChatPlaygroundPage />} />
+                    <Route path="/logs" element={<ActivityLogsPage />} />
+                    <Route path="/components" element={<ComponentsShowcasePage />} />
+                    {isAdmin && (
+                      <>
+                        <Route path="/admin/members" element={<MembersPage />} />
+                        <Route path="/admin/settings" element={<SettingsPage />} />
+                        <Route path="/settings" element={<SettingsRedirect />} />
+                      </>
+                    )}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </div>
+              </Suspense>
+            </SmoothPageHeight>
           </main>
           <PageToasterViewport />
         </div>
@@ -195,7 +204,7 @@ function ConsoleLayout() {
 function PageToasterViewport() {
   const { settings } = useAppSettings()
   return (
-    <div className="pointer-events-none sticky top-14 z-60 col-start-1 row-start-1 h-[calc(100svh-3.5rem)] max-h-full w-full p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4">
+    <div className="pointer-events-none sticky top-14 z-60 col-start-1 row-start-1 h-[calc(100svh-3.5rem)] max-h-full w-full p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4">
       <div data-page-toaster="" className="relative size-full">
         <Toaster
           position={settings.toastPosition}

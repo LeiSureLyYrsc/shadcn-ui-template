@@ -46,6 +46,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { HighlightedCodeBlock } from '@/components/common/HighlightedCodeBlock'
+import { LoadingOverlay } from '@/components/common/LoadingOverlay'
 import { MarkdownView } from '@/components/common/MarkdownView'
 import { PageHeader } from '@/components/common/PageHeader'
 import { SchemaFormRenderer } from '@/components/common/SchemaFormRenderer'
@@ -69,12 +70,13 @@ const TOKEN_SWATCHES = [
   { name: 'primary', label: '主色 (Neutral)', className: 'bg-primary text-primary-foreground' },
   { name: 'secondary', label: '次色 (Neutral)', className: 'bg-secondary text-secondary-foreground' },
   { name: 'accent', label: '强调底色', className: 'bg-accent text-accent-foreground' },
+  { name: 'surface-selected', label: '选中强调底色', className: 'bg-surface-selected text-surface-selected-foreground border' },
   { name: 'muted', label: '弱化底色', className: 'bg-muted text-muted-foreground' },
   { name: 'destructive', label: '危险', className: 'bg-destructive text-destructive-foreground' },
   { name: 'success', label: '成功', className: 'bg-success text-success-foreground' },
   { name: 'warning', label: '警告', className: 'bg-warning text-warning-foreground' },
   { name: 'info', label: '信息', className: 'bg-info text-info-foreground' },
-  { name: 'loading-bar', label: '加载条', className: 'bg-loading-bar text-info-foreground' },
+  { name: 'loading-bar', label: '加载条', className: 'bg-loading-bar text-background' },
 ] as const
 
 const CHART_SWATCHES = [
@@ -121,6 +123,7 @@ export function ComponentsShowcasePage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [sheetSize, setSheetSize] = useState<'md' | 'lg' | 'xl'>('lg')
   const [radioVal, setRadioVal] = useState('balanced')
+  const [overlayDemoState, setOverlayDemoState] = useState<'idle' | 'initial' | 'refresh'>('idle')
 
   const openSheet = (size: 'md' | 'lg' | 'xl') => {
     setSheetSize(size)
@@ -401,6 +404,7 @@ export function ComponentsShowcasePage() {
                 <Badge variant="success">Success</Badge>
                 <Badge variant="warning">Warning</Badge>
                 <Badge variant="destructive">Destructive</Badge>
+                <Badge variant="secondary">{t('comp.badgeLongDemo')}</Badge>
                 <Button size="sm" disabled>
                   <Spinner data-icon="inline-start" />
                   {t('common.loading')}
@@ -447,6 +451,49 @@ export function ComponentsShowcasePage() {
                   <EmptyDescription>{t('comp.emptyDesc')}</EmptyDescription>
                 </EmptyHeader>
               </Empty>
+
+              <div className="flex flex-col gap-3 rounded-lg border p-3.5">
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-medium">{t('comp.loadingOverlayTitle')}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t('comp.loadingOverlayDesc')}
+                  </span>
+                </div>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={overlayDemoState}
+                  onValueChange={(v) =>
+                    v && setOverlayDemoState(v as 'idle' | 'initial' | 'refresh')
+                  }
+                >
+                  <ToggleGroupItem value="idle">{t('comp.loadingIdleBtn')}</ToggleGroupItem>
+                  <ToggleGroupItem value="initial">
+                    {t('comp.loadingInitialBtn')}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="refresh">
+                    {t('comp.loadingRefreshBtn')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                <LoadingOverlay
+                  loading={overlayDemoState !== 'idle'}
+                  hasData={overlayDemoState === 'refresh'}
+                  minHeightClassName="min-h-28"
+                  className="rounded-lg border bg-muted/20 p-3"
+                >
+                  <div className="flex flex-col gap-2 text-sm">
+                    <div className="flex items-center justify-between rounded-md border bg-card px-3 py-2">
+                      <span>{t('comp.loadingSampleRow1')}</span>
+                      <Badge variant="success">{t('status.healthy')}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between rounded-md border bg-card px-3 py-2">
+                      <span>{t('comp.loadingSampleRow2')}</span>
+                      <Badge variant="info">{t('status.active')}</Badge>
+                    </div>
+                  </div>
+                </LoadingOverlay>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

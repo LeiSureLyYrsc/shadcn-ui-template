@@ -35,7 +35,9 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
+import { LoadingOverlay } from '@/components/common/LoadingOverlay'
 import { HighlightedCodeBlock } from '@/components/common/HighlightedCodeBlock'
+import { SmoothHeightBox } from '@/components/layout/SmoothHeightBox'
 import { DASHBOARD_SNAPSHOTS } from '@/data/mock-data'
 import { useTaskProgress } from '@/context/task-progress'
 import { useHashTab } from '@/hooks/use-hash-tab'
@@ -202,22 +204,28 @@ export function DashboardPage() {
             <CardDescription>{t('dashboard.trendDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="h-64 w-full">
-              <AreaChart data={snapshot.trend}>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="time" tickLine={false} axisLine={false} tickMargin={8} />
-                <YAxis tickLine={false} axisLine={false} width={44} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Area
-                  type="monotone"
-                  dataKey="requests"
-                  stroke="var(--color-requests)"
-                  fill="var(--color-requests)"
-                  fillOpacity={0.18}
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ChartContainer>
+            <LoadingOverlay
+              loading={loading}
+              hasData
+              label={t('common.refreshingData')}
+            >
+              <ChartContainer config={chartConfig} className="h-64 w-full">
+                <AreaChart data={snapshot.trend}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="time" tickLine={false} axisLine={false} tickMargin={8} />
+                  <YAxis tickLine={false} axisLine={false} width={44} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Area
+                    type="monotone"
+                    dataKey="requests"
+                    stroke="var(--color-requests)"
+                    fill="var(--color-requests)"
+                    fillOpacity={0.18}
+                    strokeWidth={2}
+                  />
+                </AreaChart>
+              </ChartContainer>
+            </LoadingOverlay>
           </CardContent>
         </Card>
 
@@ -227,35 +235,41 @@ export function DashboardPage() {
             <CardDescription>{t('dashboard.topDesc')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('dashboard.colName')}</TableHead>
-                  <TableHead className="text-right">{t('dashboard.colRequests')}</TableHead>
-                  <TableHead className="text-right">{t('common.status')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {snapshot.topItems.map((item) => (
-                  <TableRow key={item.name}>
-                    <TableCell>
-                      <div className="flex min-w-0 flex-col">
-                        <span className="max-w-36 truncate font-mono text-xs">{item.name}</span>
-                        <span className="text-xs text-muted-foreground">{item.workspace}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCompact(item.requests)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant={item.status === 'healthy' ? 'success' : 'warning'}>
-                        {item.status === 'healthy' ? t('status.healthy') : t('status.warning')}
-                      </Badge>
-                    </TableCell>
+            <LoadingOverlay
+              loading={loading}
+              hasData
+              label={t('common.refreshingData')}
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('dashboard.colName')}</TableHead>
+                    <TableHead className="text-right">{t('dashboard.colRequests')}</TableHead>
+                    <TableHead className="text-right">{t('common.status')}</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {snapshot.topItems.map((item) => (
+                    <TableRow key={item.name}>
+                      <TableCell>
+                        <div className="flex min-w-0 flex-col">
+                          <span className="max-w-36 truncate font-mono text-xs">{item.name}</span>
+                          <span className="text-xs text-muted-foreground">{item.workspace}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatCompact(item.requests)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant={item.status === 'healthy' ? 'success' : 'warning'}>
+                          {item.status === 'healthy' ? t('status.healthy') : t('status.warning')}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </LoadingOverlay>
           </CardContent>
         </Card>
       </div>
@@ -277,30 +291,32 @@ export function DashboardPage() {
               <TabsTrigger value="theme">{t('dashboard.tabTheme')}</TabsTrigger>
               <TabsTrigger value="cli">{t('dashboard.tabCli')}</TabsTrigger>
             </TabsList>
-            <TabsContent value="page">
-              <HighlightedCodeBlock
-                title="ExamplePage.tsx"
-                language="tsx"
-                code={TS_SNIPPET}
-                wrap
-              />
-            </TabsContent>
-            <TabsContent value="theme">
-              <HighlightedCodeBlock
-                title="src/index.css"
-                language="css"
-                code={CSS_SNIPPET}
-                wrap
-              />
-            </TabsContent>
-            <TabsContent value="cli">
-              <HighlightedCodeBlock
-                title="Terminal"
-                language="bash"
-                code={CLI_SNIPPET}
-                wrap
-              />
-            </TabsContent>
+            <SmoothHeightBox clipPadding={false}>
+              <TabsContent value="page">
+                <HighlightedCodeBlock
+                  title="ExamplePage.tsx"
+                  language="tsx"
+                  code={TS_SNIPPET}
+                  wrap
+                />
+              </TabsContent>
+              <TabsContent value="theme">
+                <HighlightedCodeBlock
+                  title="src/index.css"
+                  language="css"
+                  code={CSS_SNIPPET}
+                  wrap
+                />
+              </TabsContent>
+              <TabsContent value="cli">
+                <HighlightedCodeBlock
+                  title="Terminal"
+                  language="bash"
+                  code={CLI_SNIPPET}
+                  wrap
+                />
+              </TabsContent>
+            </SmoothHeightBox>
           </Tabs>
         </CardContent>
       </Card>

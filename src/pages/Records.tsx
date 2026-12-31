@@ -55,6 +55,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { DetailSections } from '@/components/common/DetailSections'
 import { PageHeader } from '@/components/common/PageHeader'
+import { SmoothHeightBox } from '@/components/layout/SmoothHeightBox'
 import { useAppSettings } from '@/context/app-settings'
 import { INITIAL_RECORDS } from '@/data/mock-data'
 import { useI18n, type TranslateFn } from '@/i18n'
@@ -388,6 +389,7 @@ export function RecordsPage() {
 
             <Combobox
               value={workspaceFilter}
+              active={workspaceFilter !== 'all'}
               onValueChange={(value) => {
                 setWorkspaceFilter(value)
                 if (value === 'all') {
@@ -407,6 +409,7 @@ export function RecordsPage() {
 
             <Combobox
               value={statusFilter}
+              active={statusFilter !== 'all'}
               onValueChange={setStatusFilter}
               searchable={false}
               className="w-36"
@@ -421,111 +424,113 @@ export function RecordsPage() {
         </CardHeader>
 
         <CardContent>
-          {filtered.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t('records.emptyTitle')}</EmptyTitle>
-                <EmptyDescription>{t('records.emptyDesc')}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button variant="outline" size="sm" onClick={resetFilters}>
-                  {t('records.resetFilters')}
-                </Button>
-              </EmptyContent>
-            </Empty>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('records.colName')}</TableHead>
-                    <TableHead>{t('records.colWorkspace')}</TableHead>
-                    <TableHead>{t('records.colCategory')}</TableHead>
-                    <TableHead>{t('records.colUsage')}</TableHead>
-                    <TableHead>{t('common.status')}</TableHead>
-                    <TableHead>{t('common.enabled')}</TableHead>
-                    <TableHead>{t('records.colUpdatedAt')}</TableHead>
-                    <TableHead className="text-right">{t('common.actions')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((item) => {
-                    const statusMeta = STATUS_META[item.status]
-                    const isBusy = toggleTimers.has(item.id)
-                    return (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <span className="truncate font-medium">{item.name}</span>
-                            <span className="truncate font-mono text-xs text-muted-foreground">
-                              {item.code}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm">
-                          {workspaceMap.get(item.workspaceId) || t('common.unknown')}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{t(CATEGORY_KEYS[item.category])}</Badge>
-                        </TableCell>
-                        <TableCell className="min-w-32">
-                          <div className="flex items-center gap-2">
-                            <Progress value={item.usage} className="h-1.5 w-20" />
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {item.usage}%
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusMeta.variant}>{t(statusMeta.labelKey)}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Switch
-                            checked={item.status === 'active'}
-                            disabled={item.status === 'archived'}
-                            loading={isBusy}
-                            onCheckedChange={() => handleToggleStatus(item)}
-                            aria-label={t('records.toggleAria', { name: item.name })}
-                          />
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(item.updatedAt, locale)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t('common.viewDetails')}
-                              onClick={() => setDetailTarget(item)}
-                            >
-                              <EyeIcon />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t('records.editAria')}
-                              onClick={() => openEdit(item)}
-                            >
-                              <PencilIcon />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              aria-label={t('records.deleteAria')}
-                              onClick={() => setDeleteTarget(item)}
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <SmoothHeightBox clipPadding={false}>
+            {filtered.length === 0 ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>{t('records.emptyTitle')}</EmptyTitle>
+                  <EmptyDescription>{t('records.emptyDesc')}</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button variant="outline" size="sm" onClick={resetFilters}>
+                    {t('records.resetFilters')}
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('records.colName')}</TableHead>
+                      <TableHead>{t('records.colWorkspace')}</TableHead>
+                      <TableHead>{t('records.colCategory')}</TableHead>
+                      <TableHead>{t('records.colUsage')}</TableHead>
+                      <TableHead>{t('common.status')}</TableHead>
+                      <TableHead>{t('common.enabled')}</TableHead>
+                      <TableHead>{t('records.colUpdatedAt')}</TableHead>
+                      <TableHead className="text-right">{t('common.actions')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filtered.map((item) => {
+                      const statusMeta = STATUS_META[item.status]
+                      const isBusy = toggleTimers.has(item.id)
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <div className="flex min-w-0 flex-col gap-0.5">
+                              <span className="truncate font-medium">{item.name}</span>
+                              <span className="truncate font-mono text-xs text-muted-foreground">
+                                {item.code}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {workspaceMap.get(item.workspaceId) || t('common.unknown')}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{t(CATEGORY_KEYS[item.category])}</Badge>
+                          </TableCell>
+                          <TableCell className="min-w-32">
+                            <div className="flex items-center gap-2">
+                              <Progress value={item.usage} className="h-1.5 w-20" />
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                {item.usage}%
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={statusMeta.variant}>{t(statusMeta.labelKey)}</Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Switch
+                              checked={item.status === 'active'}
+                              disabled={item.status === 'archived'}
+                              loading={isBusy}
+                              onCheckedChange={() => handleToggleStatus(item)}
+                              aria-label={t('records.toggleAria', { name: item.name })}
+                            />
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground tabular-nums">
+                            {formatDateTime(item.updatedAt, locale)}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('common.viewDetails')}
+                                onClick={() => setDetailTarget(item)}
+                              >
+                                <EyeIcon />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('records.editAria')}
+                                onClick={() => openEdit(item)}
+                              >
+                                <PencilIcon />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t('records.deleteAria')}
+                                onClick={() => setDeleteTarget(item)}
+                              >
+                                <Trash2Icon />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </SmoothHeightBox>
         </CardContent>
       </Card>
 

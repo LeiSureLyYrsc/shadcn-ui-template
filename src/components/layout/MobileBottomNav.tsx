@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
+  ChevronRightIcon,
   FolderIcon,
   Layers3Icon,
   LayoutGridIcon,
@@ -16,6 +17,11 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -35,12 +41,20 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
 } from '@/components/ui/sidebar'
 import { Switch } from '@/components/ui/switch'
 import { SidebarRepoLink } from '@/components/layout/SidebarRepoLink'
 import { ChangePasswordSheet, SidebarUserMenu } from '@/components/layout/SidebarUserMenu'
-import { APP_CONFIG, NAV_GROUPS, type NavItemConfig } from '@/config'
+import {
+  APP_CONFIG,
+  NAV_GROUPS,
+  resolveActiveSubPageHash,
+  type NavItemConfig,
+} from '@/config'
 import { useAppSettings } from '@/context/app-settings'
 import { useAuth } from '@/context/auth'
 import { useI18n } from '@/i18n'
@@ -87,6 +101,25 @@ interface LensState extends RectBox {
 const LENS_MAGNET_STRENGTH = 0.16
 const LENS_EDGE_RUBBER_FACTOR = 0.18
 const TARGET_HYSTERESIS_PX = 5
+const SHEET_MAX_UP_PULL_PX = 32
+const SHEET_DISMISS_VELOCITY = 0.45
+
+function isReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function rubberPullUp(dy: number): number {
+  return -SHEET_MAX_UP_PULL_PX * (1 - Math.exp(dy / 90))
+}
+
+interface SheetDragState {
+  offsetY: number
+  phase: 'dragging' | 'spring-back' | 'dismissing'
+  active: boolean
+}
 
 function isSameTarget(a: DragTarget, b: DragTarget): boolean {
   if (a === b) return true
@@ -132,7 +165,53 @@ export function MobileBottomNav() {
   const suppressClickUntilRef = useRef(0)
   const cleanupDragRef = useRef<(() => void) | null>(null)
 
+  const menuSheetRef = useRef<HTMLDivElement | null>(null)
+  const menuScrollRef = useRef<HTMLDivElement | null>(null)
+  const sheetDragCleanupRef = useRef<(() => void) | null>(null)
+  const sheetDismissTimerRef = useRef<number | null>(null)
+  const sheetSettleTimerRef = useRef<number | null>(null)
+  const sheetSuppressClickUntilRef = useRef(0)
+
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sheetDrag, setSheetDrag] = useState<SheetDragState | null>(null)
+  const [dismissedByDrag, setDismissedByDrag] = useState(false)
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (item.collapsible && item.subPages?.length) {
+          const matched = item.end
+            ? location.pathname === item.to
+            : location.pathname === item.to ||
+              location.pathname.startsWith(`${item.to}/`)
+          if (matched) initial[item.to] = true
+        }
+      }
+    }
+    return initial
+  })
+
+  useEffect(() => {
+    setOpenMenus((prev) => {
+      let changed = false
+      const next = { ...prev }
+      for (const group of NAV_GROUPS) {
+        for (const item of group.items) {
+          if (item.collapsible && item.subPages?.length) {
+            const matched = item.end
+              ? location.pathname === item.to
+              : location.pathname === item.to ||
+                location.pathname.startsWith(`${item.to}/`)
+            if (matched && !prev[item.to]) {
+              next[item.to] = true
+              changed = true
+            }
+          }
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [location.pathname])
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', isDefault: false })
@@ -214,12 +293,271 @@ export function MobileBottomNav() {
     }
   }, [])
 
+  const clearSheetTimers = useCallback(() => {
+    if (sheetDismissTimerRef.current !== null) {
+      window.clearTimeout(sheetDismissTimerRef.current)
+      sheetDismissTimerRef.current = null
+    }
+    if (sheetSettleTimerRef.current !== null) {
+      window.clearTimeout(sheetSettleTimerRef.current)
+      sheetSettleTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (menuOpen) {
+      setDismissedByDrag(false)
+      setSheetDrag(null)
+    } else {
+      sheetDragCleanupRef.current?.()
+      clearSheetTimers()
+      setSheetDrag(null)
+    }
+  }, [clearSheetTimers, menuOpen])
+
   useEffect(() => {
     return () => {
       clearTimers()
+      clearSheetTimers()
       cleanupDragRef.current?.()
+      sheetDragCleanupRef.current?.()
     }
-  }, [clearTimers])
+  }, [clearSheetTimers, clearTimers])
+
+  const startSheetDragSession = useCallback(
+    (
+      startX: number,
+      startY: number,
+      zone: 'handle' | 'scroll' | 'footer',
+    ) => {
+      const sheetEl = menuSheetRef.current
+      if (!sheetEl) return null
+
+      sheetDragCleanupRef.current?.()
+      clearSheetTimers()
+
+      let decision: 'pending' | 'drag' | 'scroll' =
+        zone === 'handle' ? 'drag' : 'pending'
+      let lastY = startY
+      let lastTime = performance.now()
+      let velocityY = 0
+      let offsetY = 0
+      let crossedThreshold = false
+
+      const sheetHeight = sheetEl.offsetHeight || window.innerHeight * 0.75
+      const dismissThreshold = Math.min(130, sheetHeight * 0.28)
+
+      const updateOffset = (clientY: number) => {
+        const now = performance.now()
+        const dt = Math.max(1, now - lastTime)
+        const instVy = (clientY - lastY) / dt
+        velocityY = velocityY * 0.65 + instVy * 0.35
+        lastY = clientY
+        lastTime = now
+
+        const dy = clientY - startY
+        offsetY = dy >= 0 ? dy : rubberPullUp(dy)
+
+        if (dy >= dismissThreshold && !crossedThreshold) {
+          crossedThreshold = true
+          triggerHaptic(8)
+        } else if (dy < dismissThreshold && crossedThreshold) {
+          crossedThreshold = false
+        }
+
+        setSheetDrag({
+          offsetY,
+          phase: 'dragging',
+          active: true,
+        })
+      }
+
+      const move = (clientX: number, clientY: number): boolean => {
+        const dx = clientX - startX
+        const dy = clientY - startY
+
+        if (decision === 'scroll') return false
+
+        if (decision === 'pending') {
+          if (Math.abs(dy) < 8 && Math.abs(dx) < 8) return false
+          if (Math.abs(dx) > Math.abs(dy)) {
+            decision = 'scroll'
+            return false
+          }
+          if (zone === 'scroll') {
+            const scroller = menuScrollRef.current
+            if (scroller) {
+              const atTop = scroller.scrollTop <= 0
+              const atBottom =
+                scroller.scrollTop + scroller.clientHeight >=
+                scroller.scrollHeight - 1
+              if ((dy > 0 && !atTop) || (dy < 0 && !atBottom)) {
+                decision = 'scroll'
+                return false
+              }
+            }
+          }
+          decision = 'drag'
+        }
+
+        updateOffset(clientY)
+        return true
+      }
+
+      const end = () => {
+        if (decision !== 'drag') return
+
+        if (Math.abs(offsetY) > 6) {
+          sheetSuppressClickUntilRef.current = performance.now() + 300
+        }
+
+        const shouldDismiss =
+          offsetY > 0 &&
+          (offsetY >= dismissThreshold ||
+            (velocityY > SHEET_DISMISS_VELOCITY && offsetY >= 28))
+
+        if (shouldDismiss) {
+          setDismissedByDrag(true)
+          if (isReducedMotion()) {
+            setSheetDrag(null)
+            setMenuOpen(false)
+            return
+          }
+          setSheetDrag({
+            offsetY: sheetHeight + 40,
+            phase: 'dismissing',
+            active: false,
+          })
+          sheetDismissTimerRef.current = window.setTimeout(() => {
+            sheetDismissTimerRef.current = null
+            setMenuOpen(false)
+            setSheetDrag(null)
+          }, 220)
+          return
+        }
+
+        if (isReducedMotion()) {
+          setSheetDrag(null)
+          return
+        }
+
+        setSheetDrag({
+          offsetY: 0,
+          phase: 'spring-back',
+          active: false,
+        })
+        sheetSettleTimerRef.current = window.setTimeout(() => {
+          sheetSettleTimerRef.current = null
+          setSheetDrag(null)
+        }, 330)
+      }
+
+      return { move, end }
+    },
+    [clearSheetTimers],
+  )
+
+  const handleSheetPointerDown = useCallback(
+    (
+      event: React.PointerEvent<HTMLElement>,
+      zone: 'handle' | 'scroll' | 'footer',
+    ) => {
+      if (event.pointerType === 'touch') return
+      if (event.button !== 0) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('[data-slot="sheet-close"]')) return
+
+      const session = startSheetDragSession(event.clientX, event.clientY, zone)
+      if (!session) return
+
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onPointerMove)
+        window.removeEventListener('pointerup', onPointerUp)
+        window.removeEventListener('pointercancel', onPointerCancel)
+        sheetDragCleanupRef.current = null
+      }
+
+      const onPointerMove = (e: PointerEvent) => {
+        if (e.pointerId !== event.pointerId) return
+        if (session.move(e.clientX, e.clientY) && e.cancelable) {
+          e.preventDefault()
+        }
+      }
+
+      const onPointerUp = (e: PointerEvent) => {
+        if (e.pointerId !== event.pointerId) return
+        cleanup()
+        session.end()
+      }
+
+      const onPointerCancel = (e: PointerEvent) => {
+        if (e.pointerId !== event.pointerId) return
+        cleanup()
+        session.end()
+      }
+
+      window.addEventListener('pointermove', onPointerMove, { passive: false })
+      window.addEventListener('pointerup', onPointerUp)
+      window.addEventListener('pointercancel', onPointerCancel)
+      sheetDragCleanupRef.current = cleanup
+    },
+    [startSheetDragSession],
+  )
+
+  const handleSheetTouchStart = useCallback(
+    (
+      event: React.TouchEvent<HTMLElement>,
+      zone: 'handle' | 'scroll' | 'footer',
+    ) => {
+      if (event.touches.length !== 1) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('[data-slot="sheet-close"]')) return
+
+      const touch = event.touches[0]
+      const touchId = touch.identifier
+      const session = startSheetDragSession(touch.clientX, touch.clientY, zone)
+      if (!session) return
+
+      const findTouch = (list: TouchList) => {
+        for (let i = 0; i < list.length; i += 1) {
+          if (list[i].identifier === touchId) return list[i]
+        }
+        return null
+      }
+
+      const cleanup = () => {
+        window.removeEventListener('touchmove', onTouchMove)
+        window.removeEventListener('touchend', onTouchEnd)
+        window.removeEventListener('touchcancel', onTouchCancel)
+        sheetDragCleanupRef.current = null
+      }
+
+      const onTouchMove = (e: TouchEvent) => {
+        const t = findTouch(e.touches)
+        if (!t) return
+        if (session.move(t.clientX, t.clientY) && e.cancelable) {
+          e.preventDefault()
+        }
+      }
+
+      const onTouchEnd = (e: TouchEvent) => {
+        if (findTouch(e.touches)) return
+        cleanup()
+        session.end()
+      }
+
+      const onTouchCancel = () => {
+        cleanup()
+        session.end()
+      }
+
+      window.addEventListener('touchmove', onTouchMove, { passive: false })
+      window.addEventListener('touchend', onTouchEnd)
+      window.addEventListener('touchcancel', onTouchCancel)
+      sheetDragCleanupRef.current = cleanup
+    },
+    [startSheetDragSession],
+  )
 
   const measureRestingPill = useCallback(() => {
     if (activeIndex < 0) {
@@ -259,10 +597,10 @@ export function MobileBottomNav() {
   const go = useCallback(
     (to: string) => {
       setMenuOpen(false)
-      if (`${location.pathname}${location.search}` === to) return
+      if (`${location.pathname}${location.search}${location.hash}` === to) return
       transitionNavigate(to)
     },
-    [location.pathname, location.search, transitionNavigate],
+    [location.hash, location.pathname, location.search, transitionNavigate],
   )
 
   const handleDockPointerDown = useCallback(
@@ -297,21 +635,21 @@ export function MobileBottomNav() {
               width: el.offsetWidth,
               height: el.offsetHeight,
             }
-          : { left: 0, top: 6, width: 0, height: Math.max(44, dockRect.height - 12) }
+          : { left: 0, top: 4, width: 0, height: Math.max(40, dockRect.height - 8) }
       })
       const menuEl = menuBtnRef.current
       const menuLensWidth = menuEl
-        ? Math.min(menuEl.offsetWidth, Math.max(48, menuEl.offsetWidth - 8))
+        ? Math.min(menuEl.offsetWidth, Math.max(44, menuEl.offsetWidth - 8))
         : 0
       const menuRect: RectBox | null = menuEl
         ? {
             left: menuEl.offsetLeft + (menuEl.offsetWidth - menuLensWidth) / 2,
-            top: tabRects.length > 0 ? tabRects[0].top : menuEl.offsetTop + 6,
+            top: tabRects.length > 0 ? tabRects[0].top : menuEl.offsetTop + 4,
             width: menuLensWidth,
             height:
               tabRects.length > 0
                 ? tabRects[0].height
-                : Math.max(44, menuEl.offsetHeight - 12),
+                : Math.max(40, menuEl.offsetHeight - 8),
           }
         : null
       const slots: DockSlot[] = [
@@ -677,17 +1015,17 @@ export function MobileBottomNav() {
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[calc(0.625rem+env(safe-area-inset-bottom))] md:hidden">
         <div
           ref={dockRowRef}
           onContextMenu={(e) => e.preventDefault()}
-          className="pointer-events-auto relative flex w-full max-w-md touch-none select-none items-center gap-2.5"
+          className="pointer-events-auto relative flex w-full max-w-md touch-none select-none items-center gap-2"
         >
           {dockItems.length > 0 && (
             <nav
               ref={navRef}
               aria-label={t('dock.navAria')}
-              className="app-glass-dock relative flex h-[4.75rem] min-h-[68px] min-w-0 flex-1 items-center justify-around gap-1 rounded-full p-1.5 backdrop-blur-2xl backdrop-saturate-150"
+              className="app-glass-dock relative flex h-14 min-h-[56px] min-w-0 flex-1 items-center justify-around gap-0.5 rounded-full p-1 backdrop-blur-2xl backdrop-saturate-150"
             >
               <span
                 aria-hidden="true"
@@ -698,7 +1036,7 @@ export function MobileBottomNav() {
                     : undefined,
                 }}
                 className={cn(
-                  'app-glass-pill pointer-events-none absolute inset-y-1.5 left-0 z-0 rounded-full',
+                  'app-glass-pill pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full',
                   restingReady &&
                     'transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                   !restingPill || activeIndex < 0 || lens !== null
@@ -728,17 +1066,17 @@ export function MobileBottomNav() {
                       go(item.to)
                     }}
                     className={cn(
-                      'relative z-10 flex h-full min-w-0 flex-1 cursor-pointer select-none flex-col items-center justify-center gap-1.5 rounded-full px-2 py-1.5 outline-none transition-[color,transform] duration-200 ease-out motion-reduce:transition-none',
+                      'relative z-10 flex h-full min-w-0 flex-1 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1 outline-none transition-[color,transform] duration-200 ease-out motion-reduce:transition-none',
                       emphasized
                         ? 'text-foreground'
                         : 'text-muted-foreground hover:text-foreground',
                       hoveredTabIndex === index && 'scale-[1.06]',
                     )}
                   >
-                    <span className="relative flex size-5 shrink-0 items-center justify-center">
-                      <item.icon className="size-[1.15rem] shrink-0" />
+                    <span className="relative flex size-[1.15rem] shrink-0 items-center justify-center">
+                      <item.icon className="size-[1.05rem] shrink-0" />
                     </span>
-                    <span className="max-w-full shrink-0 truncate text-xs leading-[1.25] font-medium">
+                    <span className="max-w-full shrink-0 truncate text-[11px] leading-[1.2] font-medium whitespace-nowrap">
                       {t(item.shortLabelKey || item.labelKey)}
                     </span>
                   </button>
@@ -759,15 +1097,15 @@ export function MobileBottomNav() {
               setMenuOpen((prev) => !prev)
             }}
             className={cn(
-              'app-glass-dock relative z-10 flex h-[4.75rem] min-h-[68px] min-w-[5.75rem] shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-1.5 rounded-full px-5 py-1.5 text-foreground outline-none backdrop-blur-2xl backdrop-saturate-150 transition-[background-color,transform] duration-200 ease-out hover:bg-accent/60 motion-reduce:transition-none',
+              'app-glass-dock relative z-10 flex h-14 min-h-[56px] min-w-[4.5rem] shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-full px-4 py-1 text-foreground outline-none backdrop-blur-2xl backdrop-saturate-150 transition-[background-color,transform] duration-200 ease-out hover:bg-accent/60 motion-reduce:transition-none',
               hoveredMenu && 'scale-[1.06]',
             )}
           >
-            <span className="relative flex size-5 shrink-0 items-center justify-center">
+            <span className="relative flex size-[1.15rem] shrink-0 items-center justify-center">
               {menuOpen ? (
-                <XIcon className="size-[1.15rem] shrink-0" />
+                <XIcon className="size-[1.05rem] shrink-0" />
               ) : (
-                <LayoutGridIcon className="size-[1.15rem] shrink-0" />
+                <LayoutGridIcon className="size-[1.05rem] shrink-0" />
               )}
               {!menuOpen && hasHiddenActive && (
                 <span
@@ -776,7 +1114,7 @@ export function MobileBottomNav() {
                 />
               )}
             </span>
-            <span className="shrink-0 text-xs leading-[1.25] font-medium">
+            <span className="shrink-0 text-[11px] leading-[1.2] font-medium whitespace-nowrap">
               {t('dock.menuLabel')}
             </span>
           </button>
@@ -808,31 +1146,70 @@ export function MobileBottomNav() {
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent
+          ref={menuSheetRef}
           side="bottom"
           showCloseButton
-          className="flex max-h-[82svh] flex-col gap-0 rounded-t-3xl border-t border-sidebar-border bg-sidebar/94 p-0 text-sidebar-foreground backdrop-blur-2xl"
+          onClickCapture={(e) => {
+            if (performance.now() < sheetSuppressClickUntilRef.current) {
+              e.preventDefault()
+              e.stopPropagation()
+            }
+          }}
+          style={
+            sheetDrag
+              ? {
+                  transform: `translate3d(0, ${sheetDrag.offsetY}px, 0)`,
+                  transition:
+                    sheetDrag.phase === 'dragging'
+                      ? 'none'
+                      : sheetDrag.phase === 'dismissing'
+                        ? 'transform 220ms cubic-bezier(0.32, 0.72, 0, 1)'
+                        : 'transform 320ms cubic-bezier(0.34, 1.32, 0.64, 1)',
+                }
+              : undefined
+          }
+          className={cn(
+            'flex max-h-[82svh] flex-col gap-0 rounded-t-3xl border-t border-sidebar-border bg-sidebar/94 p-0 text-sidebar-foreground backdrop-blur-2xl after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-16 after:bg-sidebar/94',
+            dismissedByDrag && 'data-closed:animate-none!',
+          )}
         >
           <div
-            aria-hidden="true"
-            className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-muted-foreground/30"
-          />
-          <SheetHeader className="flex flex-row items-center gap-2.5 px-4 pt-3 pb-2">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Layers3Icon className="size-4" />
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col pr-8 text-left leading-tight">
-              <SheetTitle className="truncate text-sm font-semibold">
-                {settings.siteName}
-              </SheetTitle>
-              <SheetDescription className="sr-only">
-                {t('dock.openMenu')}
-              </SheetDescription>
-            </div>
-          </SheetHeader>
+            onPointerDown={(e) => handleSheetPointerDown(e, 'handle')}
+            onTouchStart={(e) => handleSheetTouchStart(e, 'handle')}
+            className="touch-none cursor-grab active:cursor-grabbing"
+          >
+            <div
+              aria-hidden="true"
+              className={cn(
+                'mx-auto mt-2.5 h-1 shrink-0 rounded-full transition-[width,background-color] duration-150',
+                sheetDrag?.active
+                  ? 'w-12 bg-muted-foreground/55'
+                  : 'w-10 bg-muted-foreground/30',
+              )}
+            />
+            <SheetHeader className="flex flex-row items-center gap-2.5 px-4 pt-3 pb-2">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Layers3Icon className="size-4" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col pr-8 text-left leading-tight">
+                <SheetTitle className="truncate text-sm font-semibold">
+                  {settings.siteName}
+                </SheetTitle>
+                <SheetDescription className="sr-only">
+                  {t('dock.openMenu')}
+                </SheetDescription>
+              </div>
+            </SheetHeader>
+          </div>
 
           <SidebarSeparator className="mx-0" />
 
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
+          <div
+            ref={menuScrollRef}
+            onPointerDown={(e) => handleSheetPointerDown(e, 'scroll')}
+            onTouchStart={(e) => handleSheetTouchStart(e, 'scroll')}
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1"
+          >
             {visibleGroups.map((group) => (
               <SidebarGroup key={group.id}>
                 <SidebarGroupLabel>{t(group.labelKey)}</SidebarGroupLabel>
@@ -844,6 +1221,66 @@ export function MobileBottomNav() {
                         location.pathname,
                         currentWorkspaceId,
                       )
+                      if (item.collapsible && item.subPages?.length) {
+                        const activeSubHash = resolveActiveSubPageHash(
+                          item,
+                          location.pathname,
+                          location.hash,
+                        )
+                        const isOpen = Boolean(openMenus[item.to])
+                        return (
+                          <Collapsible
+                            key={item.to}
+                            asChild
+                            open={isOpen}
+                            onOpenChange={(nextOpen) =>
+                              setOpenMenus((prev) => ({
+                                ...prev,
+                                [item.to]: nextOpen,
+                              }))
+                            }
+                            className="group/collapsible"
+                          >
+                            <SidebarMenuItem>
+                              <CollapsibleTrigger asChild>
+                                <SidebarMenuButton
+                                  isActive={active && !isOpen}
+                                  className={cn(
+                                    'transition-colors duration-150',
+                                    active &&
+                                      isOpen &&
+                                      'font-medium text-sidebar-accent-foreground',
+                                  )}
+                                >
+                                  <item.icon />
+                                  <span className="truncate">{t(item.labelKey)}</span>
+                                  <ChevronRightIcon className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                                </SidebarMenuButton>
+                              </CollapsibleTrigger>
+                              <CollapsibleContent className="app-collapsible-content">
+                                <SidebarMenuSub>
+                                  {item.subPages.map((sub) => {
+                                    const subTarget = `${item.to}#${sub.hash}`
+                                    const isSubActive = activeSubHash === sub.hash
+                                    return (
+                                      <SidebarMenuSubItem key={subTarget}>
+                                        <SidebarMenuSubButton asChild isActive={isSubActive}>
+                                          <NavLink
+                                            to={subTarget}
+                                            onClick={(e) => handleNavClick(e, subTarget)}
+                                          >
+                                            <span>{t(sub.labelKey)}</span>
+                                          </NavLink>
+                                        </SidebarMenuSubButton>
+                                      </SidebarMenuSubItem>
+                                    )
+                                  })}
+                                </SidebarMenuSub>
+                              </CollapsibleContent>
+                            </SidebarMenuItem>
+                          </Collapsible>
+                        )
+                      }
                       return (
                         <SidebarMenuItem key={item.to}>
                           <SidebarMenuButton
@@ -909,7 +1346,11 @@ export function MobileBottomNav() {
           </div>
 
           <SidebarSeparator className="mx-0" />
-          <div className="p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+          <div
+            onPointerDown={(e) => handleSheetPointerDown(e, 'footer')}
+            onTouchStart={(e) => handleSheetTouchStart(e, 'footer')}
+            className="p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+          >
             <SidebarUserMenu
               onAction={() => setMenuOpen(false)}
               onChangePassword={() => setPasswordOpen(true)}

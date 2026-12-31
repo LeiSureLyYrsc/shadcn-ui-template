@@ -111,7 +111,7 @@ export const DEFAULT_AUTH_WALLPAPERS: AuthWallpapersConfig = {
   rotationEnabled: true,
   intervalSeconds: 8,
   order: 'sequential',
-  blurStrength: 24,
+  blurStrength: 6,
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -161,6 +161,7 @@ export interface NavItemConfig {
   icon: LucideIcon
   end?: boolean
   adminOnly?: boolean
+  collapsible?: boolean
   keywords?: string[]
   subPages?: readonly NavSubPageConfig[]
 }
@@ -220,6 +221,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         labelKey: 'nav.components',
         shortLabelKey: 'nav.components.short',
         icon: PaletteIcon,
+        collapsible: true,
         keywords: ['components', 'design', 'tokens', '组件', '规范'],
         subPages: [
           { hash: 'tokens', labelKey: 'comp.tabTokens', keywords: ['tokens', 'colors', '语义', '颜色'] },
@@ -249,6 +251,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
         shortLabelKey: 'nav.settings.short',
         icon: SettingsIcon,
         adminOnly: true,
+        collapsible: true,
         keywords: ['settings', 'wallpaper', 'webhook', '设置'],
         subPages: [
           { hash: 'general', labelKey: 'settings.tabGeneral', keywords: ['general', 'site', 'toast', '基础'] },
@@ -293,6 +296,33 @@ export function resolveRouteTitle(
   }
 
   return t('nav.console')
+}
+
+export function resolveActiveSubPageHash(
+  item: NavItemConfig,
+  pathname: string,
+  hash = '',
+): string | null {
+  if (!item.subPages?.length) return null
+  const matchedRoute = item.end
+    ? pathname === item.to
+    : pathname === item.to || pathname.startsWith(`${item.to}/`)
+  if (!matchedRoute) return null
+
+  const raw = hash.replace(/^#/, '').trim()
+  if (!raw) return item.subPages[0].hash
+
+  let normalized = raw
+  try {
+    normalized = decodeURIComponent(raw).trim()
+  } catch {
+    normalized = raw
+  }
+
+  const sub = item.subPages.find(
+    (entry) => entry.hash === normalized || entry.aliases?.includes(normalized),
+  )
+  return sub ? sub.hash : item.subPages[0].hash
 }
 
 export function resolveRouteSubTitle(

@@ -317,7 +317,7 @@ export const INITIAL_LOGS: ActivityLogItem[] = [
     durationMs: 24,
     clientIp: '192.168.*.*',
     message: '更新了登录舞台渐模糊强度与轮换间隔',
-    detail: { blurStrength: 24, intervalSeconds: 8, order: 'sequential' },
+    detail: { blurStrength: 6, intervalSeconds: 8, order: 'sequential' },
   },
   {
     id: 1011,
